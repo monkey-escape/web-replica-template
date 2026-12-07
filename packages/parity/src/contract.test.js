@@ -102,3 +102,22 @@ test('contract treats deploy base paths as prefixes, not route identity', async 
   })
   assert.equal(result.ok, true, JSON.stringify(result.results?.[0]?.errors))
 })
+
+test('contract can read the clone title at runtime for SPA shells', async () => {
+  const fetchImpl = async (url) => {
+    const path = new URL(url).pathname
+    const title = path === '/guide/' ? 'Guide' : 'Shell'
+    return new Response(`<html><head><title>${title}</title></head><body></body></html>`, {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    })
+  }
+  const result = await checkContract({
+    routes: [{ name: 'guide', path: '/guide/' }],
+    targetOrigin: 'https://target.test',
+    cloneOrigin: 'http://127.0.0.1:5173',
+    fetchImpl,
+    cloneTitle: async () => 'Guide',
+  })
+  assert.equal(result.ok, true, JSON.stringify(result.results?.[0]?.errors))
+})

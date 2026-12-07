@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from '@replica/parity/args'
+import { withBrowser, newPage } from '@replica/parity/browser'
 import { checkContract } from '@replica/parity/contract'
 import { loadProfile } from '@replica/parity/profile'
 import { repoRoot } from '@replica/parity/paths'
@@ -70,7 +71,7 @@ if (!targetOrigin) {
 }
 const filter = routeFilter(args.route)
 const routes = profile.routes.filter((route) => !filter || filter.has(route.name))
-const result = await checkContract({
+const contractOptions = {
   routes,
   targetOrigin,
   cloneOrigin,
@@ -78,7 +79,23 @@ const result = await checkContract({
   cloneBasePath: profile.cloneBasePath ?? '',
   targetTrailingSlash: profile.trailingSlash ?? 'preserve',
   cloneTrailingSlash: profile.trailingSlash ?? 'preserve',
-})
+}
+// Vue/SPA 克隆的标题在客户端设置；titleMode=runtime 时用浏览器读运行时标题。
+const result =
+  profile.contract?.titleMode === 'runtime'
+    ? await withBrowser(async (browser) => {
+        const page = await newPage(browser, profile.viewports[0])
+        const resolveTitle = async (url) => {
+          try {
+            await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 })
+            return await page.title()
+          } catch {
+            return null
+          }
+        }
+        return checkContract({ ...contractOptions, cloneTitle: resolveTitle })
+      })
+    : await checkContract(contractOptions)
 const output = resolve(repoRoot, 'temp/contract', `${args.site}.json`)
 mkdirSync(resolve(repoRoot, 'temp/contract'), { recursive: true })
 writeFileSync(output, `${JSON.stringify(result, null, 2)}\n`)

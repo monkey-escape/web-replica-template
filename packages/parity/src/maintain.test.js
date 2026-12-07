@@ -93,3 +93,22 @@ test('stripHtmlComments keeps script strings intact while removing real comments
   assert.ok(stripped.includes('"<!-- not a comment -->"'), 'script string must survive')
   assert.ok(!stripped.includes('real'))
 })
+
+test('checkMaintainability treats .vue components as source files', async () => {
+  const { checkMaintainability } = await import('./maintain.js')
+  const root = mkdtempSync(join(tmpdir(), 'replica-maintain-vue-'))
+  mkdirSync(join(root, 'apps/web/src'), { recursive: true })
+  const longSfc = `<template>\n${'  <div>row</div>\n'.repeat(1300)}</template>\n`
+  writeFileSync(join(root, 'apps/web/src/BigPage.vue'), longSfc)
+  try {
+    const result = checkMaintainability(root)
+    assert.ok(
+      result.failures.some(
+        (item) => item.kind === 'source-too-long' && item.item.includes('BigPage.vue'),
+      ),
+      JSON.stringify(result.failures),
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

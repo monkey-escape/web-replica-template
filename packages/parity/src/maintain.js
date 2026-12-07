@@ -9,7 +9,8 @@ export const DEFAULT_LIMITS = {
 }
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git'])
-const SOURCE_EXT = new Set(['.html', '.css', '.ts', '.js'])
+// Vue/SFC 克隆同样需要行数与体量上限；soup 检查仍只对 html/css 生效。
+const SOURCE_EXT = new Set(['.html', '.css', '.ts', '.js', '.vue'])
 const SOUP_EXT = new Set(['.html', '.css'])
 
 function walk(dir, acc = []) {
@@ -120,8 +121,17 @@ export function checkMaintainability(root, options = {}) {
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
     const rel = relative(root, file)
-    if (SOUP_EXT.has(extname(file))) {
+    const ext = extname(file)
+    if (SOUP_EXT.has(ext)) {
       for (const item of checkFileSoup(source, limits)) {
+        failures.push({ ...item, item: `${rel}: ${item.item}` })
+      }
+    } else if (ext === '.vue') {
+      // SFC 只查体量与行数：模板里的长标记行不代表生成式汤，平均行长不适用。
+      for (const item of checkFileSoup(source, {
+        ...limits,
+        maxAverageLineLength: Number.POSITIVE_INFINITY,
+      })) {
         failures.push({ ...item, item: `${rel}: ${item.item}` })
       }
     }

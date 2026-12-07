@@ -117,6 +117,7 @@ export async function checkContract({
   cloneBasePath = '',
   targetTrailingSlash = 'preserve',
   cloneTrailingSlash = 'preserve',
+  cloneTitle = null,
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new Error('fetchImpl must be a function.')
   if (!Array.isArray(routes)) throw new Error('routes must be an array.')
@@ -147,8 +148,17 @@ export async function checkContract({
     if (target.family !== clone.family) {
       errors.push(`content-type ${target.family} vs ${clone.family}`)
     }
-    if (target.family === 'html' && target.title !== clone.title) {
-      errors.push(`title "${target.title ?? ''}" vs "${clone.title ?? ''}"`)
+    if (target.family === 'html') {
+      // SPA 克隆的 HTML 外壳标题是静态的，真实标题由路由在客户端设置。
+      // profile.contract.titleMode = "runtime" 时由调用方注入浏览器标题读取。
+      let cloneTitleValue = clone.title
+      if (typeof cloneTitle === 'function') {
+        const resolved = await cloneTitle(clone.finalUrl ?? cloneUrl).catch(() => null)
+        if (resolved != null) cloneTitleValue = resolved
+      }
+      if (target.title !== cloneTitleValue) {
+        errors.push(`title "${target.title ?? ''}" vs "${cloneTitleValue ?? ''}"`)
+      }
     }
     if (target.error) errors.push(`target: ${target.error}`)
     if (clone.error) errors.push(`clone: ${clone.error}`)
