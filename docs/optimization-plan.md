@@ -81,7 +81,7 @@
 
 ### 5. Base path / 尾斜杠
 
-状态：待实现。
+状态：已实现（见第四/五轮结果）。
 
 - profile 增加 `targetBasePath`。
 - `routeUrl`、contract、visual、measure、discovery 共用同一路径合成函数。
@@ -93,7 +93,7 @@
 
 ### 6. 视觉/测量接入 animationStates
 
-状态：待实现。
+状态：已实现（见第三轮结果与第十轮的滚动状态协议）。
 
 - `visual` 与 `measure` 按状态生成 `route@viewport@state` 结果。
 - 目标与克隆都执行同一状态序列。
@@ -110,10 +110,7 @@
 
 ## 已知未完成
 
-- base path 尚未实现。
-- animationStates 尚未参与视觉裁定。
-- hydration/closure 尚未接入 `check-gates`。
-- canvas/WebGL 仍只做证据，不承诺 strict。
+（本节记录 P0/P1 阶段的快照，各项均已落地：base path/cloneBasePath 与尾斜杠策略、animationStates 参与 measure/visual 裁定、hydration 与 runtime closure 默认进入 `check-gates`、canvas/WebGL 只做状态证据。当前待办见文末「P1 剩余」。）
 
 ## 本轮测试结果
 
@@ -284,7 +281,7 @@
 - **两个真实工具链缺陷被发现并修复**（详见 lesson 2026-11-27-aos-vh-screenshot-and-double-highlight，traps 新增 0015/0016）：
   1. `screenshotFullPage` 拉高视口截图改变 100vh 页面布局（hero 900→16755px，整页爆到 162k）→ 改为 `fullPage:true`（captureBeyondViewport 不滚动不改布局）。desktop 残差 227231 → 0。
   2. 克隆对捕获产物二次跑 `hljs.initHighlightingOnLoad()` 生成双层嵌套 span → 删除 init 调用。
-- **克隆实现过程中的门禁发现**：maintainability 把 unpkg/jquery/cdnjs 外链和 HTML 注释里的 localhost dev 引用都判 hotlink（6 条）→ 第三方库收进 `/media/aos-demo/vendor/`，注释残渣删除。扫描器是否跳过 HTML 注释留待评估。
+- **克隆实现过程中的门禁发现**：maintainability 把 unpkg/jquery/cdnjs 外链和 HTML 注释里的 localhost dev 引用都判 hotlink（6 条）→ 第三方库收进 `/media/aos-demo/vendor/`。已定案：hotlink 扫描跳过 HTML 注释（`stripHtmlComments`，parse5 定位，script 字符串里的 `<!--` 不受影响）。
 - **克隆运行时外部依赖**：AOS/jQuery/highlight 全部本地化；入口 0 外链。
 - **P1-3 评估结论（div 拆分）**：ScrollReveal 页面 body 直接子级全是 div（`.crown` 包裹整页、`.mobile-nav` 是浮层），通用 div 拆分会产出嵌套重叠块，不可用。**决策：splitter 保持语义标签契约不变**；div 站用 `sections.json` 显式声明区块选择器（aos-demo 已走通：手写 selector+targetSelector → capture-sections 补目标框 → clone-loop 分区裁定）。
 - **状态协议经验**：`once:false` 的 AOS 在瞬间跳底不触发 reveal，`revealed` 状态配 `scrollStops`（700px 步长、每停点 80ms）后目标/克隆状态可复现。ScrollReveal 的 reset 型行为也用同协议留证。

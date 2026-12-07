@@ -33,3 +33,7 @@ tests/parity/profiles/aos-demo.json
 tests/parity/profiles/scrollreveal.json
 apps/web/aos/
 apps/web/sr/
+
+# example 参考图依赖本机字体，不提交（见 fixtures/sites/example/baselines/README.md）
+fixtures/sites/example/baselines/*.png
+fixtures/sites/example/baselines/sources.json
