@@ -44,7 +44,12 @@ if (!profile.targetBaseUrl) {
 
 const results = []
 for (const route of routes) {
-  const url = routeUrl(profile.targetBaseUrl, route.path, profile.targetBasePath ?? '', profile.trailingSlash ?? 'preserve')
+  const url = routeUrl(
+    profile.targetBaseUrl,
+    route.path,
+    profile.targetBasePath ?? '',
+    profile.trailingSlash ?? 'preserve',
+  )
   try {
     const response = await fetch(url, {
       headers: { accept: 'text/html,application/xhtml+xml' },

@@ -145,7 +145,12 @@ export async function compareSite(siteId, options = {}) {
               let sectionResults = []
               let actualSource = null
               let referenceSource = null
-              const url = routeUrl(profile.baseUrl, route.path, profile.cloneBasePath ?? '', profile.trailingSlash ?? 'preserve')
+              const url = routeUrl(
+                profile.baseUrl,
+                route.path,
+                profile.cloneBasePath ?? '',
+                profile.trailingSlash ?? 'preserve',
+              )
               const stem = `${route.name}.${viewport.name}${stateSuffix}`
               const actualPath = resolve(root, 'temp/clone-loop', siteId, 'actual', `${stem}.png`)
               const expectedPath = baselinePath(
@@ -179,7 +184,12 @@ export async function compareSite(siteId, options = {}) {
                     })
                     continue
                   }
-                  const captureUrl = targetRouteUrl(referenceCapture.origin, route.path, profile.targetBasePath ?? '', profile.trailingSlash ?? 'preserve')
+                  const captureUrl = targetRouteUrl(
+                    referenceCapture.origin,
+                    route.path,
+                    profile.targetBasePath ?? '',
+                    profile.trailingSlash ?? 'preserve',
+                  )
                   const response = await preparePage(page, captureUrl, {
                     reveal: profile.revealOnCapture === true,
                   })

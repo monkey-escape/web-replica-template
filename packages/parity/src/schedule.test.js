@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildOracleReport, pickNext, STATUS } from './oracle.js'
+import { buildOracleReport, STATUS } from './oracle.js'
 import { parseSharedComponentIds } from './gates.js'
 import {
-  applyLoopMemory,
   compactBrief,
   FUSE_LIMIT,
   nextIdentity,
@@ -17,11 +16,26 @@ import {
 const shared = ['promo-bar', 'site-header', 'site-footer']
 
 test('missing shared components are the component stage, page-specific missing is composition', () => {
-  assert.equal(stageForFailure({ kind: 'missing', key: 'components', item: 'promo-bar' }, shared), STAGES.component)
-  assert.equal(stageForFailure({ kind: 'missing', key: 'styles', section: 'promo-bar' }, shared), STAGES.component)
-  assert.equal(stageForFailure({ kind: 'missing', key: 'components', item: 'hero' }, shared), STAGES.composition)
-  assert.equal(stageForFailure({ kind: 'order', key: 'landmarks', item: 'header > main' }, shared), STAGES.composition)
-  assert.equal(stageForFailure({ kind: 'style-mismatch', section: 'hero' }, shared), STAGES.layout_style)
+  assert.equal(
+    stageForFailure({ kind: 'missing', key: 'components', item: 'promo-bar' }, shared),
+    STAGES.component,
+  )
+  assert.equal(
+    stageForFailure({ kind: 'missing', key: 'styles', section: 'promo-bar' }, shared),
+    STAGES.component,
+  )
+  assert.equal(
+    stageForFailure({ kind: 'missing', key: 'components', item: 'hero' }, shared),
+    STAGES.composition,
+  )
+  assert.equal(
+    stageForFailure({ kind: 'order', key: 'landmarks', item: 'header > main' }, shared),
+    STAGES.composition,
+  )
+  assert.equal(
+    stageForFailure({ kind: 'style-mismatch', section: 'hero' }, shared),
+    STAGES.layout_style,
+  )
   assert.equal(stageForFailure({ kind: 'pixel-diff' }, shared), STAGES.visual)
   assert.equal(stageForFailure({ kind: 'interaction', item: 'click' }, shared), STAGES.interactive)
 })
@@ -94,7 +108,12 @@ test('the same next hitting the fuse limit marks the report stuck for the agent'
   const measurePass = {
     phase: 'measure',
     complete: true,
-    results: visualFail.results.map((item) => ({ ...item, pass: true, failures: [], sections: [] })),
+    results: visualFail.results.map((item) => ({
+      ...item,
+      pass: true,
+      failures: [],
+      sections: [],
+    })),
   }
   let report = buildOracleReport({
     siteId: 'example',
@@ -122,7 +141,9 @@ test('the same next hitting the fuse limit marks the report stuck for the agent'
 test('a previously resolved residual that returns is marked as a regression', () => {
   const passing = {
     complete: true,
-    results: [{ route: 'home', viewport: 'desktop', mode: 'strict', path: '/', pass: true, failures: [] }],
+    results: [
+      { route: 'home', viewport: 'desktop', mode: 'strict', path: '/', pass: true, failures: [] },
+    ],
   }
   const failingMeasure = {
     phase: 'measure',
@@ -184,7 +205,10 @@ test('a previously resolved residual that returns is marked as a regression', ()
     previous: fixed,
   })
   assert.equal(regress.memory.regressions.length, 1)
-  assert.equal(regress.residuals.some((item) => item.regression), true)
+  assert.equal(
+    regress.residuals.some((item) => item.regression),
+    true,
+  )
 })
 
 test('parseSharedComponentIds is the input to component-stage classification', () => {
@@ -195,11 +219,24 @@ test('parseSharedComponentIds is the input to component-stage classification', (
 })
 
 test('residual keys and next identity separate animation states', () => {
-  const initial = { stage: 'visual', route: 'home', viewport: 'desktop', section: 'hero', reason: 'pixel-diff' }
+  const initial = {
+    stage: 'visual',
+    route: 'home',
+    viewport: 'desktop',
+    section: 'hero',
+    reason: 'pixel-diff',
+  }
   const revealed = { ...initial, state: 'revealed' }
   assert.notEqual(residualKey(initial), residualKey(revealed))
   assert.notEqual(residualKey(initial), residualKey({ ...initial, section: 'nav' }))
-  const next = { stage: 'visual', route: 'home', viewport: 'desktop', state: 'revealed', section: 'hero', reason: 'pixel-diff' }
+  const next = {
+    stage: 'visual',
+    route: 'home',
+    viewport: 'desktop',
+    state: 'revealed',
+    section: 'hero',
+    reason: 'pixel-diff',
+  }
   assert.equal(nextIdentity(next), 'visual|home|desktop|revealed|hero|pixel-diff')
   assert.equal(nextIdentity({ ...next, state: undefined }), 'visual|home|desktop||hero|pixel-diff')
 })
@@ -210,15 +247,36 @@ test('resolving one animation state does not mask the other state of the same se
     memory: {
       resolved: [],
       open: [
-        { stage: 'visual', route: 'home', viewport: 'desktop', state: 'initial', section: 'hero', reason: 'pixel-diff' },
-        { stage: 'visual', route: 'home', viewport: 'desktop', state: 'revealed', section: 'hero', reason: 'pixel-diff' },
+        {
+          stage: 'visual',
+          route: 'home',
+          viewport: 'desktop',
+          state: 'initial',
+          section: 'hero',
+          reason: 'pixel-diff',
+        },
+        {
+          stage: 'visual',
+          route: 'home',
+          viewport: 'desktop',
+          state: 'revealed',
+          section: 'hero',
+          reason: 'pixel-diff',
+        },
       ],
       regressions: [],
       repeatCount: 1,
       stuck: false,
       nextIdentity: 'visual|home|desktop|initial|hero|pixel-diff',
     },
-    next: { stage: 'visual', route: 'home', viewport: 'desktop', state: 'initial', section: 'hero', reason: 'pixel-diff' },
+    next: {
+      stage: 'visual',
+      route: 'home',
+      viewport: 'desktop',
+      state: 'initial',
+      section: 'hero',
+      reason: 'pixel-diff',
+    },
   }
   const report = buildOracleReport({
     siteId: 'demo',
@@ -264,7 +322,15 @@ test('canvas-evidence sections stay evidence-only for the oracle', () => {
         pass: true,
         failures: [],
         sections: [
-          { id: 'stage', pass: null, evidenceOnly: true, canvas: { count: 1 }, score: 0.42, reason: 'canvas-evidence', mismatched: 9000 },
+          {
+            id: 'stage',
+            pass: null,
+            evidenceOnly: true,
+            canvas: { count: 1 },
+            score: 0.42,
+            reason: 'canvas-evidence',
+            mismatched: 9000,
+          },
           { id: 'hero', pass: true, score: 1, reason: 'match' },
         ],
       },

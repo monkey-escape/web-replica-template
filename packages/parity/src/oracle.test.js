@@ -46,7 +46,10 @@ test('the oracle names the worst strict section and does not treat a pixel miss 
   assert.equal(exitCodeFor(report.status), 2)
   assert.equal(report.next.section, 'hero')
   assert.match(report.next.repair, /hero/)
-  assert.equal(report.residuals.some((item) => item.section === 'hero'), true)
+  assert.equal(
+    report.residuals.some((item) => item.section === 'hero'),
+    true,
+  )
 })
 
 test('a 1:1 screenshot still fails when the source is unmaintainable', () => {
@@ -64,7 +67,9 @@ test('a 1:1 screenshot still fails when the source is unmaintainable', () => {
     maintain: {
       phase: 'maintainability',
       pass: false,
-      failures: [{ kind: 'hotlink', key: 'maintainability', item: 'apps/web/index.html: https://x/a.png' }],
+      failures: [
+        { kind: 'hotlink', key: 'maintainability', item: 'apps/web/index.html: https://x/a.png' },
+      ],
     },
   })
   assert.equal(report.status, STATUS.failed)
@@ -157,7 +162,10 @@ test('pickNext blames a computed-style section captured from the target', () => 
   assert.equal(report.status, STATUS.failed)
   assert.equal(report.next.section, 'hero')
   assert.equal(report.next.reason, 'style-mismatch')
-  assert.equal(report.residuals.some((item) => item.section === 'hero' && item.reason === 'style-mismatch'), true)
+  assert.equal(
+    report.residuals.some((item) => item.section === 'hero' && item.reason === 'style-mismatch'),
+    true,
+  )
 })
 
 test('an exact-pixel residual does not block ready_for_review and is named in the brief', () => {
@@ -195,7 +203,9 @@ test('a complete measure with no visual report falls back to the visual stage, n
     measure: {
       phase: 'measure',
       complete: true,
-      results: [{ route: 'home', viewport: 'desktop', mode: 'strict', path: '/', pass: true, failures: [] }],
+      results: [
+        { route: 'home', viewport: 'desktop', mode: 'strict', path: '/', pass: true, failures: [] },
+      ],
     },
     visual: null,
     maintain: { phase: 'maintainability', pass: true, failures: [] },

@@ -18,12 +18,12 @@
     "./tools": "./tools.js",
     "./package.json": "./package.json"
   },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.3-alpha.1 <0.3.0"
+  },
   "engines": {
     "dsh": ">=0.2.3-alpha.1 <0.3.0",
     "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
-  },
-  "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.2.3-alpha.1 <0.3.0"
   },
   "dsh": {
     "bundle": {

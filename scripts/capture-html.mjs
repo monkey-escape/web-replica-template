@@ -116,9 +116,10 @@ function cloneEntryPath(root, route) {
 // 资源映射只认已经收进 manifest 的公开资源；manifest 缺失时明确提示。
 const assetsRoot = resolve(repoRoot, `fixtures/sites/${args.site}/assets`)
 const manifestFile = join(assetsRoot, 'manifest.json')
-const assetIndex = args['write-clone'] && existsSync(manifestFile)
-  ? buildAssetUrlIndex(JSON.parse(readFileSync(manifestFile, 'utf8')).items ?? [])
-  : null
+const assetIndex =
+  args['write-clone'] && existsSync(manifestFile)
+    ? buildAssetUrlIndex(JSON.parse(readFileSync(manifestFile, 'utf8')).items ?? [])
+    : null
 const fileExists = (key) => existsSync(join(assetsRoot, key))
 
 const results = await withBrowser(async (browser) => {
@@ -203,7 +204,9 @@ else {
       `${item.route}@${item.viewport}: ${item.bytes}B${item.split ? ` -> ${item.split.blocks} partial(s)` : ''}${localized}`,
     )
     for (const url of counts?.details.unmapped ?? []) {
-      console.error(`  unmapped target asset (add to assets/manifest.json, run capture-assets): ${url}`)
+      console.error(
+        `  unmapped target asset (add to assets/manifest.json, run capture-assets): ${url}`,
+      )
     }
     for (const url of counts?.details.missing ?? []) {
       console.error(`  mapped but file missing on disk: ${url}`)

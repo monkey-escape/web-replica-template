@@ -8,7 +8,6 @@ loadLocalEnv()
 mountLocalMedia(app)
 mountLocalApiMocks(app)
 
-
 const port = Number(process.env.PORT ?? 3000)
 
 serve(

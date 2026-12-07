@@ -90,6 +90,9 @@ test('rebaseInventoryPaths deduplicates and drops outside routes', () => {
     ],
   }
   const rebased = rebaseInventoryPaths(inventory, '/aos')
-  assert.deepEqual(rebased.routes.map((route) => route.path), ['/', '/about'])
+  assert.deepEqual(
+    rebased.routes.map((route) => route.path),
+    ['/', '/about'],
+  )
   assert.equal(rebased.basePath, '/aos')
 })

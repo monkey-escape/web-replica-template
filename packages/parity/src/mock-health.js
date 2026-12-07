@@ -16,7 +16,11 @@ export function plannedMockHealthCheck(siteId, root = repoRoot, env = process.en
   try {
     manifest = JSON.parse(readFileSync(manifestFile, 'utf8'))
   } catch (error) {
-    return { skipped: false, ok: false, error: `api/manifest.json is not valid JSON. ${error.message}` }
+    return {
+      skipped: false,
+      ok: false,
+      error: `api/manifest.json is not valid JSON. ${error.message}`,
+    }
   }
   const decision = readApiMocksDecision(manifest)
   if (decision.reason === 'none') return { skipped: true, reason: 'none' }

@@ -32,7 +32,18 @@ function writePng(file, rgb) {
   writeFileSync(file, PNG.sync.write(image))
 }
 
-function siteTree(root, { extraRoute = false, about = true, heading = 'Home', apiBody = '{"ok":true}', asset = 'mark', baseline = [0, 0, 0], headerRoutes = ['home', 'about'] } = {}) {
+function siteTree(
+  root,
+  {
+    extraRoute = false,
+    about = true,
+    heading = 'Home',
+    apiBody = '{"ok":true}',
+    asset = 'mark',
+    baseline = [0, 0, 0],
+    headerRoutes = ['home', 'about'],
+  } = {},
+) {
   writeJson(join(root, 'structure.json'), {
     home: {
       landmarks: ['header', 'main'],
@@ -63,18 +74,26 @@ function siteTree(root, { extraRoute = false, about = true, heading = 'Home', ap
   })
   writeJson(join(root, 'sections.json'), {
     home: { desktop: [{ id: 'hero', selector: "[data-component='hero']" }] },
-    ...(about ? { about: { desktop: [{ id: 'site-header', selector: "[data-component='site-header']" }] } } : {}),
-    ...(extraRoute ? { blog: { desktop: [{ id: 'post-list', selector: "[data-component='post-list']" }] } } : {}),
+    ...(about
+      ? { about: { desktop: [{ id: 'site-header', selector: "[data-component='site-header']" }] } }
+      : {}),
+    ...(extraRoute
+      ? { blog: { desktop: [{ id: 'post-list', selector: "[data-component='post-list']" }] } }
+      : {}),
   })
   writeJson(join(root, 'styles/home.desktop.json'), {
     source: 'target',
     capturedAt: '2026-01-01T00:00:00.000Z',
-    sections: { hero: { styles: { 'font-size': '48px' }, box: { x: 1, y: 2, width: 3, height: 4 } } },
+    sections: {
+      hero: { styles: { 'font-size': '48px' }, box: { x: 1, y: 2, width: 3, height: 4 } },
+    },
   })
   writeJson(join(root, 'api/manifest.json'), {
     siteId: 'demo',
     apiMocks: 'captured',
-    items: [{ key: 'get/api-catalog', method: 'GET', path: '/api/catalog', file: 'get/api-catalog.json' }],
+    items: [
+      { key: 'get/api-catalog', method: 'GET', path: '/api/catalog', file: 'get/api-catalog.json' },
+    ],
   })
   writeJson(join(root, 'api/get/api-catalog.json'), JSON.parse(apiBody))
   writeJson(join(root, 'assets/manifest.json'), {
@@ -117,13 +136,22 @@ test('compareSnapshots reports added, changed, and removed routes plus api and a
   writeJson(join(stagingRoot, 'styles/home.desktop.json'), {
     source: 'target',
     capturedAt: '2026-02-02T00:00:00.000Z',
-    sections: { hero: { styles: { 'font-size': '32px' }, box: { x: 9, y: 9, width: 9, height: 9 } } },
+    sections: {
+      hero: { styles: { 'font-size': '32px' }, box: { x: 9, y: 9, width: 9, height: 9 } },
+    },
   })
-  writeJson(join(stagingRoot, 'capture-meta.json'), { missingRoutes: ['about'], discoveredRoutes: [{ name: 'blog', path: '/blog/' }] })
+  writeJson(join(stagingRoot, 'capture-meta.json'), {
+    missingRoutes: ['about'],
+    discoveredRoutes: [{ name: 'blog', path: '/blog/' }],
+  })
 
-  const report = compareSnapshots(loadFixtureSnapshot(currentRoot), loadFixtureSnapshot(stagingRoot), {
-    siteId: 'demo',
-  })
+  const report = compareSnapshots(
+    loadFixtureSnapshot(currentRoot),
+    loadFixtureSnapshot(stagingRoot),
+    {
+      siteId: 'demo',
+    },
+  )
 
   assert.equal(report.status, 'changes')
   assert.match(report.next, /--accept/)
@@ -131,7 +159,9 @@ test('compareSnapshots reports added, changed, and removed routes plus api and a
   assert.deepEqual(report.routes.removed, ['about'])
   assert.ok(report.routes.changed.includes('home'))
   assert.ok(report.sharedComponents.newRoutesNotInComponents.includes('blog'))
-  assert.ok(report.sharedComponents.changedRepeatedBlocks.some((item) => item.component === 'site-header'))
+  assert.ok(
+    report.sharedComponents.changedRepeatedBlocks.some((item) => item.component === 'site-header'),
+  )
   assert.deepEqual(report.api.changed, ['get/api-catalog'])
   assert.deepEqual(report.assets.changed, ['mark.svg'])
   assert.ok(report.baselines.changed.includes('home.desktop.png'))
@@ -157,16 +187,23 @@ test('accept copies added and changed fixture files and never deletes removed ro
     baseline: [255, 0, 0],
   })
   writeJson(join(stagingRoot, 'capture-meta.json'), { missingRoutes: ['about'] })
-  const report = compareSnapshots(loadFixtureSnapshot(currentRoot), loadFixtureSnapshot(stagingRoot), {
-    siteId: 'demo',
-  })
+  const report = compareSnapshots(
+    loadFixtureSnapshot(currentRoot),
+    loadFixtureSnapshot(stagingRoot),
+    {
+      siteId: 'demo',
+    },
+  )
   writeTargetUpdateReport('demo', { ...report, currentRoot, stagingRoot }, root)
 
   assert.ok(plannedAcceptCopies(report).includes('structure.json'))
   assert.ok(plannedAcceptCopies(report).includes('baselines/blog.desktop.png'))
   assert.ok(!plannedAcceptCopies(report).includes('baselines/about.desktop.png'))
 
-  const accepted = acceptTargetUpdate('demo', { root, report: { ...report, currentRoot, stagingRoot } })
+  const accepted = acceptTargetUpdate('demo', {
+    root,
+    report: { ...report, currentRoot, stagingRoot },
+  })
   assert.ok(accepted.copied.includes('structure.json'))
   assert.ok(accepted.copied.includes('api/get/api-catalog.json'))
   assert.ok(accepted.copied.includes('assets/mark.svg'))
@@ -181,10 +218,7 @@ test('accept copies added and changed fixture files and never deletes removed ro
   assert.ok(readFileSync(join(currentRoot, 'baselines/about.desktop.png')))
   assert.equal(readFileSync(join(currentRoot, 'assets/mark.svg'), 'utf8'), 'mark-v2')
 
-  assert.throws(
-    () => acceptTargetUpdate('missing', { root }),
-    /No compare report/,
-  )
+  assert.throws(() => acceptTargetUpdate('missing', { root }), /No compare report/)
   rmSync(root, { recursive: true, force: true })
 })
 
@@ -197,11 +231,17 @@ test('identical snapshots are unchanged and ignore volatile style fields', () =>
   writeJson(join(stagingRoot, 'styles/home.desktop.json'), {
     source: 'target',
     capturedAt: '2099-01-01T00:00:00.000Z',
-    sections: { hero: { styles: { 'font-size': '48px' }, box: { x: 99, y: 99, width: 99, height: 99 } } },
+    sections: {
+      hero: { styles: { 'font-size': '48px' }, box: { x: 99, y: 99, width: 99, height: 99 } },
+    },
   })
-  const report = compareSnapshots(loadFixtureSnapshot(currentRoot), loadFixtureSnapshot(stagingRoot), {
-    siteId: 'demo',
-  })
+  const report = compareSnapshots(
+    loadFixtureSnapshot(currentRoot),
+    loadFixtureSnapshot(stagingRoot),
+    {
+      siteId: 'demo',
+    },
+  )
   assert.equal(report.status, 'unchanged')
   assert.deepEqual(report.routes.added, [])
   assert.deepEqual(report.routes.removed, [])

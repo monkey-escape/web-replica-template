@@ -3,7 +3,13 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { activeTrapIds, checkComponentsDocument, checkGates, nextTrapId, parseSharedComponentIds } from './gates.js'
+import {
+  activeTrapIds,
+  checkComponentsDocument,
+  checkGates,
+  nextTrapId,
+  parseSharedComponentIds,
+} from './gates.js'
 import { repoRoot } from './paths.js'
 
 const store = `
@@ -93,7 +99,6 @@ surfaces: [visual]
 `
   assert.deepEqual(activeTrapIds(markdown), ['trap-0004'])
 })
-
 
 test('the example fixture clears the gates', () => {
   const result = checkGates('example', repoRoot)

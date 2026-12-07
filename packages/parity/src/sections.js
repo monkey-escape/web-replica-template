@@ -15,7 +15,13 @@ export function loadSectionsDocument(siteId, root = repoRoot) {
 }
 
 export function pickViewportValue(map, viewportName, fallback = undefined) {
-  if (map && typeof map === 'object' && !Array.isArray(map) && viewportName && Object.hasOwn(map, viewportName)) {
+  if (
+    map &&
+    typeof map === 'object' &&
+    !Array.isArray(map) &&
+    viewportName &&
+    Object.hasOwn(map, viewportName)
+  ) {
     return map[viewportName]
   }
   return fallback
@@ -23,7 +29,11 @@ export function pickViewportValue(map, viewportName, fallback = undefined) {
 
 export function isSectionPresentOnViewport(section, viewportName) {
   if (!section) return false
-  if (Array.isArray(section.viewports) && section.viewports.length > 0 && !section.viewports.includes(viewportName)) {
+  if (
+    Array.isArray(section.viewports) &&
+    section.viewports.length > 0 &&
+    !section.viewports.includes(viewportName)
+  ) {
     return false
   }
   if (Array.isArray(section.absentViewports) && section.absentViewports.includes(viewportName)) {
@@ -71,18 +81,31 @@ export function styleProbesFor(section, viewportName) {
 
 export function hintsForViewport(section, viewportName) {
   if (!section) {
-    return { present: false, targetSelector: null, heading: null, targetText: null, styleProbes: [] }
+    return {
+      present: false,
+      targetSelector: null,
+      heading: null,
+      targetText: null,
+      styleProbes: [],
+    }
   }
   const heading = pickViewportValue(
     section.targetHeadings,
     viewportName,
     section.heading ?? section.targetHeading ?? null,
   )
-  const targetText = pickViewportValue(section.targetTexts, viewportName, section.targetText ?? null)
+  const targetText = pickViewportValue(
+    section.targetTexts,
+    viewportName,
+    section.targetText ?? null,
+  )
   const fromMap = pickViewportValue(section.targetSelectors, viewportName, undefined)
   return {
     present: isSectionPresentOnViewport(section, viewportName),
-    targetSelector: typeof fromMap === 'string' && fromMap.trim() ? fromMap.trim() : section.targetSelector ?? null,
+    targetSelector:
+      typeof fromMap === 'string' && fromMap.trim()
+        ? fromMap.trim()
+        : (section.targetSelector ?? null),
     heading: typeof heading === 'string' && heading.trim() ? heading.trim() : null,
     targetText: typeof targetText === 'string' && targetText.trim() ? targetText.trim() : null,
     styleProbes: styleProbesFor(section, viewportName),

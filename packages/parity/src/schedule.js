@@ -172,7 +172,6 @@ function firstEvidence(next) {
   return failure?.item ?? null
 }
 
-
 const EXACT_RESIDUAL_NOTE = 0.01
 
 export function formatExactResidual(report) {
@@ -199,7 +198,9 @@ export function compactBrief(report) {
   const evidence = firstEvidence(next)
   if (evidence) lines.push(evidence)
   if (report.stuck) {
-    lines.push(`stuck=true repeats=${report.memory?.repeatCount ?? ''}. Stop and recap. Do not retry this next.`)
+    lines.push(
+      `stuck=true repeats=${report.memory?.repeatCount ?? ''}. Stop and recap. Do not retry this next.`,
+    )
   }
   if (report.memory?.regressions?.length) {
     lines.push(`regressions=${report.memory.regressions.length}`)
@@ -238,7 +239,12 @@ export function applyLoopMemory(report, previous = null, options = {}) {
 
   const identity = nextIdentity(report.next)
   const previousIdentity = previousMemory.nextIdentity ?? nextIdentity(previous?.next)
-  const repeatCount = identity && identity === previousIdentity ? (previousMemory.repeatCount ?? 1) + 1 : identity ? 1 : 0
+  const repeatCount =
+    identity && identity === previousIdentity
+      ? (previousMemory.repeatCount ?? 1) + 1
+      : identity
+        ? 1
+        : 0
   const stuck = Boolean(identity) && repeatCount >= fuseLimit
 
   report.memory = {

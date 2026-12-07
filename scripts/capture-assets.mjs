@@ -1,9 +1,15 @@
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  copyFileSync,
+} from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { parseArgs } from 'node:util'
-import { pathToFileURL } from 'node:url'
 import { buildAssetUrlIndex, localizeCssUrls } from '@replica/parity/asset-localize'
 import { repoRoot, assertSiteId } from '@replica/parity/paths'
 
@@ -36,7 +42,10 @@ function loadManifest(file) {
 }
 
 function assertKey(key) {
-  if (typeof key !== 'string' || !/^(?!.*(?:^|\/)\.\.(?:\/|$))[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(key))
+  if (
+    typeof key !== 'string' ||
+    !/^(?!.*(?:^|\/)\.\.(?:\/|$))[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(key)
+  )
     throw new Error(`Invalid asset key "${key}".`)
   return key
 }
@@ -99,7 +108,10 @@ if (args.help) {
 }
 
 if (args['self-test']) {
-  const { siteId, results } = await capture('example', resolve(repoRoot, 'fixtures/sites/example/assets/manifest.json'))
+  const { siteId, results } = await capture(
+    'example',
+    resolve(repoRoot, 'fixtures/sites/example/assets/manifest.json'),
+  )
   if (siteId !== 'example' || !results.some((item) => item.key === 'mark.svg' && item.ok))
     throw new Error('example manifest did not resolve mark.svg')
   console.log('capture-assets self-test passed')
@@ -147,4 +159,6 @@ if (args['rewrite-css']) {
 
 for (const item of results) console.log(`${item.ok ? 'ok' : 'fail'} ${item.key} (${item.via})`)
 console.log(`assets root: ${assetsRoot}`)
-console.log('Rewrite runtime URLs to /media/' + args.site + '/<key>. Do not hotlink the target site.')
+console.log(
+  'Rewrite runtime URLs to /media/' + args.site + '/<key>. Do not hotlink the target site.',
+)

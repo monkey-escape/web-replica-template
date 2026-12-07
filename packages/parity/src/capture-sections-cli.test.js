@@ -169,8 +169,7 @@ test('capture-sections --from-target publishes atomically across viewports', asy
   const siteRoot = join(repoRoot, 'fixtures/sites', siteId)
   const reportFile = join(repoRoot, 'temp/clone-loop', siteId, 'target-capture.json')
   const site = await startOriginalSite()
-  const artifact = (route, viewport) =>
-    join(siteRoot, 'styles', `${route}.${viewport}.json`)
+  const artifact = (route, viewport) => join(siteRoot, 'styles', `${route}.${viewport}.json`)
 
   t.after(async () => {
     await site.close()
@@ -271,9 +270,7 @@ test('capture-sections --from-target publishes atomically across viewports', asy
   const failedAgainReport = readJson(reportFile)
   assert.deepEqual(failedAgainReport.previousSummary, firstReport.summary)
   assert.equal(
-    failedAgainReport.summary.some(
-      (item) => item.route === 'home' && item.viewport === 'mobile',
-    ),
+    failedAgainReport.summary.some((item) => item.route === 'home' && item.viewport === 'mobile'),
     false,
   )
 

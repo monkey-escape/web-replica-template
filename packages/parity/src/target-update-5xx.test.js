@@ -58,7 +58,9 @@ async function startFlakyTarget() {
         return
       }
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-      response.end('<!doctype html><html><body><header>Header</header><main><h1>Stable home</h1></main></body></html>')
+      response.end(
+        '<!doctype html><html><body><header>Header</header><main><h1>Stable home</h1></main></body></html>',
+      )
       return
     }
     if (url.pathname === '/gone') {
@@ -95,7 +97,12 @@ function writeSite(root, origin, routes = [{ name: 'home', path: '/home', mode: 
   })
   const site = join(root, 'fixtures/sites/demo')
   writeJson(join(site, 'structure.json'), {
-    home: { landmarks: ['header', 'main'], headings: ['Stable home'], components: [], interactions: [] },
+    home: {
+      landmarks: ['header', 'main'],
+      headings: ['Stable home'],
+      components: [],
+      interactions: [],
+    },
     ...(routes.some((route) => route.name === 'gone')
       ? { gone: { landmarks: [], headings: ['Gone'], components: [], interactions: [] } }
       : {}),

@@ -139,17 +139,17 @@ test('target references and local actuals stay on their own origins and are trac
     const desktop = compared.results.find((item) => item.viewport === 'desktop')
     assert.equal(compared.actualBaseUrl, clone.origin)
     assert.equal(desktop.pass, false)
-    assert.equal(desktop.failures.some((failure) => failure.kind === 'pixel-diff'), true)
+    assert.equal(
+      desktop.failures.some((failure) => failure.kind === 'pixel-diff'),
+      true,
+    )
     assert.equal(desktop.actual.kind, 'local-actual')
     assert.equal(desktop.actual.baseUrl, clone.origin)
     assert.match(desktop.actual.requestUrl, new RegExp(clone.origin.replace(/\./g, '\\.')))
     assert.equal(desktop.reference.kind, 'target')
     assert.equal(desktop.reference.baseUrl, target.origin)
     assert.equal(desktop.reference.image, baseline)
-    assert.notEqual(
-      hashFile(desktop.actual.image),
-      hashFile(desktop.reference.image),
-    )
+    assert.notEqual(hashFile(desktop.actual.image), hashFile(desktop.reference.image))
 
     // 旧参考没有来源记录时保持 unknown，不能推断成目标。
     rmSync(join(root, 'fixtures/sites/demo/baselines/sources.json'), { force: true })
@@ -165,9 +165,15 @@ test('target references and local actuals stay on their own origins and are trac
     })
     assert.equal(cloneRef.referenceCapture.kind, 'clone-source')
     assert.equal(cloneRef.results[0].reference.kind, 'clone-source')
-    assert.match(cloneRef.results[0].reference.requestUrl, new RegExp(clone.origin.replace(/\./g, '\\.')))
+    assert.match(
+      cloneRef.results[0].reference.requestUrl,
+      new RegExp(clone.origin.replace(/\./g, '\\.')),
+    )
     const passing = await compareSite('demo', { root })
-    assert.equal(passing.results.every((item) => item.pass), true)
+    assert.equal(
+      passing.results.every((item) => item.pass),
+      true,
+    )
     assert.equal(passing.results[0].reference.kind, 'clone-source')
 
     // 参考图采集遇到临时 5xx 时保住已接受基线和来源记录。

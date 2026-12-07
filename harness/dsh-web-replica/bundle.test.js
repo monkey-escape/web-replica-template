@@ -110,14 +110,20 @@ test('skills carry commands and still point at the repo method', () => {
   assert.match(parity, /semanticDom/)
   assert.match(parity, /components\.shared\[\]\.references\[\]\.chain/)
   assert.match(parity, /parse5 component gate routinely[\s\S]*?every `clone-loop`/)
-  assert.match(parity, /If they leave the declaration or condition unexplained, call read-only `replica_trace_css`/)
+  assert.match(
+    parity,
+    /If they leave the declaration or condition unexplained, call read-only `replica_trace_css`/,
+  )
   assert.match(parity, /candidates/)
   assert.match(parity, /target override/)
   assert.match(parity, /Stop conditions/)
   assert.match(parity, /stop tracing, make the edit, and re-run the Oracle/)
   assert.match(parity, /Only trace again if the fresh report names a CSS residual/)
   assert.match(parity, /After the style checks pass, re-read `stage` and `next`/)
-  assert.match(parity, /When `next` is interactive, reproduce the declared action at its reported viewport/)
+  assert.match(
+    parity,
+    /When `next` is interactive, reproduce the declared action at its reported viewport/,
+  )
   const maintain = readFileSync(join(root, 'skills/web-replica-maintain/SKILL.md'), 'utf8')
   assert.match(maintain, /human-maintainable/i)
   assert.match(maintain, /semanticDom/)

@@ -6,14 +6,14 @@
 
 ## 分层与依赖
 
-| 路径 | 职责 |
-| --- | --- |
-| `harness/dsh-web-replica/` | `cordis.patch.yml` 注册 preset 和 persona，`skills/` 给出阶段指引，`tools.js` 注册工具并执行仓库脚本，`tools-lib.js` 处理仓库定位与参数构造。 |
-| `scripts/` | 提供分析门禁、采集、目标更新、验收编排、复盘和经验回流的 CLI。 |
-| `packages/parity/` | 存放档案校验、浏览器采集、结构和视觉比较、可维护性检查、结果裁定与下一项修复的选择逻辑。 |
-| `tests/parity/` | 保存站点路由与视口档案，以及测量、视觉两项浏览器阶段的 CLI 入口。 |
-| `fixtures/sites/` | 保存分析文档、目标基线、结构、样式、资源清单和 mock。模板内的 `example` 用于验证工具链。 |
-| `apps/web/`、`apps/api/`、`packages/shared/` | Vite+ 多页前端、Hono 本地服务和共享健康检查契约。 |
+| 路径                                         | 职责                                                                                                                                          |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harness/dsh-web-replica/`                   | `cordis.patch.yml` 注册 preset 和 persona，`skills/` 给出阶段指引，`tools.js` 注册工具并执行仓库脚本，`tools-lib.js` 处理仓库定位与参数构造。 |
+| `scripts/`                                   | 提供分析门禁、采集、目标更新、验收编排、复盘和经验回流的 CLI。                                                                                |
+| `packages/parity/`                           | 存放档案校验、浏览器采集、结构和视觉比较、可维护性检查、结果裁定与下一项修复的选择逻辑。                                                      |
+| `tests/parity/`                              | 保存站点路由与视口档案，以及测量、视觉两项浏览器阶段的 CLI 入口。                                                                             |
+| `fixtures/sites/`                            | 保存分析文档、目标基线、结构、样式、资源清单和 mock。模板内的 `example` 用于验证工具链。                                                      |
+| `apps/web/`、`apps/api/`、`packages/shared/` | Vite+ 多页前端、Hono 本地服务和共享健康检查契约。                                                                                             |
 
 调用链为 `dsh preset → replica_* 工具 → CLI → parity 逻辑 → 结果和证据`。CLI 也支持独立运行。站点在本地通过 Vite 代理使用 Hono，浏览器验收针对本地站点及档案。站点运行时无需加载 dsh 或 parity 工具。
 

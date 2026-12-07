@@ -11,7 +11,12 @@ export function pageInputs(webRoot) {
       inputs[key === '' ? 'main' : key] = join(dir, 'index.html')
     }
     for (const name of readdirSync(dir)) {
-      if (name === 'partials' || name === 'node_modules' || name === 'dist' || name.startsWith('.')) {
+      if (
+        name === 'partials' ||
+        name === 'node_modules' ||
+        name === 'dist' ||
+        name.startsWith('.')
+      ) {
         continue
       }
       const full = join(dir, name)

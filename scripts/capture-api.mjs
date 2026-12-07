@@ -10,7 +10,12 @@ import {
   readApiMocksDecision,
   stableApiKey,
 } from '@replica/parity/api-capture'
-import { assertTargetOrigin, isBlockedTargetPath, prepareTargetPage, targetRouteUrl } from '@replica/parity/capture'
+import {
+  assertTargetOrigin,
+  isBlockedTargetPath,
+  prepareTargetPage,
+  targetRouteUrl,
+} from '@replica/parity/capture'
 import { loadProfile } from '@replica/parity/profile'
 import { repoRoot } from '@replica/parity/paths'
 
@@ -66,7 +71,11 @@ if (args.help) {
 
 if (args['self-test']) {
   const text = help.toString()
-  if (!text.includes('/api/mock/') || !text.includes('apiMocks') || !text.includes('fixtures/sites/')) {
+  if (
+    !text.includes('/api/mock/') ||
+    !text.includes('apiMocks') ||
+    !text.includes('fixtures/sites/')
+  ) {
     throw new Error('help text must document /api/mock/<site-id>/<key> and the fixtures path')
   }
   const accepted = classifyApiResponse({
@@ -80,16 +89,34 @@ if (args['self-test']) {
   if (!accepted.accept || accepted.key !== 'get/api-catalog') {
     throw new Error('public JSON GET /api/catalog must be accepted')
   }
-  if (classifyApiResponse({ method: 'POST', url: 'https://www.example.com/api/catalog', status: 200, contentType: 'application/json', body: '{}' }).accept) {
+  if (
+    classifyApiResponse({
+      method: 'POST',
+      url: 'https://www.example.com/api/catalog',
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    }).accept
+  ) {
     throw new Error('POST must be skipped')
   }
-  if (classifyApiResponse({ method: 'GET', url: 'https://www.example.com/requisition', status: 200, contentType: 'application/json', body: '{}' }).accept) {
+  if (
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/requisition',
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    }).accept
+  ) {
     throw new Error('/requisition must be skipped')
   }
   const example = readJsonIfExists(manifestPath(repoRoot, 'example'))
   const decision = readApiMocksDecision(example)
   if (!decision.ok || decision.reason !== 'none') {
-    throw new Error('example must record apiMocks: "none" (it is a skeleton, not a third-party site)')
+    throw new Error(
+      'example must record apiMocks: "none" (it is a skeleton, not a third-party site)',
+    )
   }
   if (stableApiKey('GET', 'https://example.com/api/health') !== 'get/api-health') {
     throw new Error('stable key for /api/health is unexpected')
@@ -194,7 +221,12 @@ await withBrowser(async (browser) => {
           console.log(`skipped ${route.name}@${viewport.name}: blocked path ${route.path}`)
           continue
         }
-        const url = targetRouteUrl(origin, route.path, profile?.targetBasePath ?? '', profile?.trailingSlash ?? 'preserve')
+        const url = targetRouteUrl(
+          origin,
+          route.path,
+          profile?.targetBasePath ?? '',
+          profile?.trailingSlash ?? 'preserve',
+        )
         await prepareTargetPage(page, url)
         await page.waitForTimeout(800)
         console.log(`listened ${route.name}@${viewport.name} from ${url}`)
@@ -219,4 +251,6 @@ writeJson(file, merged)
 console.log(`Wrote ${captured.length} mock(s) under fixtures/sites/${siteId}/api/`)
 console.log(`Skipped ${skipped.length} response(s)`)
 console.log(`Manifest: ${file}`)
-console.log('Rewrite runtime API URLs to /api/mock/' + siteId + '/<key>. Do not hotlink the target API.')
+console.log(
+  'Rewrite runtime API URLs to /api/mock/' + siteId + '/<key>. Do not hotlink the target API.',
+)

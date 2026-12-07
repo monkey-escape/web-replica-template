@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { parseArgs } from '@replica/parity/args'
 import { repoRoot } from '@replica/parity/paths'
 import {
@@ -66,7 +66,12 @@ function resolveTemplateRemote(root) {
   const remotes = listRemotes(root)
   const assessment = assessRemotes(remotes)
   if (typeof args.remote === 'string') {
-    return { name: args.remote, url: remoteUrl(root, args.remote) || remotes.find((row) => row.name === args.remote)?.url, assessment, missing: !remoteUrl(root, args.remote) }
+    return {
+      name: args.remote,
+      url: remoteUrl(root, args.remote) || remotes.find((row) => row.name === args.remote)?.url,
+      assessment,
+      missing: !remoteUrl(root, args.remote),
+    }
   }
   if (assessment.upstreamIsTemplate) {
     const upstream = remotes.find((row) => row.name === 'upstream')
@@ -87,7 +92,11 @@ function readTemplateExperience(root, remote) {
     return result.status === 0 ? result.stdout : ''
   }
   git(root, ['fetch', remote.name, 'main'], { allowFail: true })
-  const ls = git(root, ['ls-tree', '--name-only', `${remote.name}/main`, 'docs/experience/lessons/'], { allowFail: true })
+  const ls = git(
+    root,
+    ['ls-tree', '--name-only', `${remote.name}/main`, 'docs/experience/lessons/'],
+    { allowFail: true },
+  )
   const lessons = (ls.stdout ?? '')
     .split('\n')
     .map((line) => line.trim())
@@ -112,14 +121,18 @@ function writeWorktreeFiles(worktree, files) {
 function openPullRequest(root, plan) {
   const remote = resolveTemplateRemote(root)
   if (!remote.assessment?.ok) {
-    for (const issue of remote.assessment?.issues ?? ['The template must be git remote "upstream".']) {
+    for (const issue of remote.assessment?.issues ?? [
+      'The template must be git remote "upstream".',
+    ]) {
       console.error(issue)
     }
     process.exit(1)
   }
   const fetch = git(root, ['fetch', remote.name, 'main'], { allowFail: true })
   if ((fetch.status ?? 1) !== 0) {
-    console.error(`Could not fetch ${remote.name}/main. Set the template as git remote "upstream" and try again.`)
+    console.error(
+      `Could not fetch ${remote.name}/main. Set the template as git remote "upstream" and try again.`,
+    )
     process.exit(1)
   }
   const worktree = mkdtempSync(join(tmpdir(), 'web-replica-promote-'))
@@ -133,15 +146,23 @@ function openPullRequest(root, plan) {
       console.error('Nothing to commit after syncing with the template.')
       process.exit(1)
     }
-    git(worktree, [
-      'commit',
-      '-m',
-      'Add reusable clone-loop experience from an implementation repo',
-    ], { env: { ...process.env, GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME, GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME } })
+    git(
+      worktree,
+      ['commit', '-m', 'Add reusable clone-loop experience from an implementation repo'],
+      {
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME,
+          GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME,
+        },
+      },
+    )
     const push = git(worktree, ['push', '-u', remote.name, branch], { allowFail: true })
     if ((push.status ?? 1) !== 0) {
       console.error((push.stderr || push.stdout || 'git push failed').trim())
-      console.error(`The branch is at ${worktree} as ${branch}. Push it to the template and open a pull request.`)
+      console.error(
+        `The branch is at ${worktree} as ${branch}. Push it to the template and open a pull request.`,
+      )
       process.exit(1)
     }
     const pr = spawnSync(
@@ -171,7 +192,9 @@ function openPullRequest(root, plan) {
     )
     if ((pr.status ?? 1) !== 0) {
       console.error((pr.stderr || pr.stdout || 'gh pr create failed').trim())
-      console.error(`Branch ${branch} was pushed to ${remote.name}. Open the pull request manually if needed.`)
+      console.error(
+        `Branch ${branch} was pushed to ${remote.name}. Open the pull request manually if needed.`,
+      )
       process.exit(1)
     }
     console.log((pr.stdout ?? '').trim())
@@ -193,19 +216,23 @@ if (args.help) {
 }
 
 if (args['self-test']) {
-  const plan = planPromotion(
-    mkdtempSync(join(tmpdir(), 'promote-self-')),
-    {
-      siteIds: ['trial'],
-      lessons: ['docs/experience/lessons/2026-11-22-demo.md'],
-      reports: [{ file: 'temp/clone-loop/trial/report.json', siteId: 'trial', status: 'ready_for_review', complete: true }],
-      hostnames: [],
-      templateLessons: [],
-      templateTraps: '# 陷阱库\n\n## Active traps\n\n当前没有。\n',
-      lessonText: { 'docs/experience/lessons/2026-11-22-demo.md': '# demo\n\nReusable note.\n' },
-      implementationTraps: '# 陷阱库\n\n## Active traps\n\n当前没有。\n',
-    },
-  )
+  const plan = planPromotion(mkdtempSync(join(tmpdir(), 'promote-self-')), {
+    siteIds: ['trial'],
+    lessons: ['docs/experience/lessons/2026-11-22-demo.md'],
+    reports: [
+      {
+        file: 'temp/clone-loop/trial/report.json',
+        siteId: 'trial',
+        status: 'ready_for_review',
+        complete: true,
+      },
+    ],
+    hostnames: [],
+    templateLessons: [],
+    templateTraps: '# 陷阱库\n\n## Active traps\n\n当前没有。\n',
+    lessonText: { 'docs/experience/lessons/2026-11-22-demo.md': '# demo\n\nReusable note.\n' },
+    implementationTraps: '# 陷阱库\n\n## Active traps\n\n当前没有。\n',
+  })
   const text = formatPromotionPlan(plan)
   if (!plan.ok || !text.includes('Ready to promote') || !text.includes('--pr')) {
     console.error('promote-experience self-test failed')

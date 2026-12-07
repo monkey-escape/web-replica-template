@@ -20,7 +20,13 @@ function solid(width, height, rgba) {
 test('sectionsFor reads viewport lists and shared arrays', () => {
   const document = {
     home: {
-      desktop: [{ id: 'hero', selector: '[data-component="hero"]', box: { x: 0, y: 0, width: 10, height: 4 } }],
+      desktop: [
+        {
+          id: 'hero',
+          selector: '[data-component="hero"]',
+          box: { x: 0, y: 0, width: 10, height: 4 },
+        },
+      ],
       mobile: [{ id: 'hero', selector: '[data-component="hero"]' }],
     },
     about: [
@@ -105,8 +111,14 @@ test('viewport-specific hints bind desktop and mobile independently', () => {
   }
   const desktop = sectionsFor(document, 'home', 'desktop')
   const mobile = sectionsFor(document, 'home', 'mobile')
-  assert.equal(desktop.some((item) => item.id === 'how-we-work'), false)
-  assert.equal(desktop.some((item) => item.id === 'supplier-band'), false)
+  assert.equal(
+    desktop.some((item) => item.id === 'how-we-work'),
+    false,
+  )
+  assert.equal(
+    desktop.some((item) => item.id === 'supplier-band'),
+    false,
+  )
   assert.equal(desktop.find((item) => item.id === 'hero').targetSelector, 'header.hero')
   assert.equal(desktop.find((item) => item.id === 'hero').heading, 'Desktop headline')
   assert.deepEqual(desktop.find((item) => item.id === 'hero').styleProbes, [

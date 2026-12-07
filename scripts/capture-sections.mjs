@@ -374,7 +374,12 @@ if (fromTarget) {
             console.log(`skipped ${route.name}@${viewport.name}: blocked path ${route.path}`)
             continue
           }
-          const url = targetRouteUrl(origin, route.path, profile.targetBasePath ?? '', profile.trailingSlash ?? 'preserve')
+          const url = targetRouteUrl(
+            origin,
+            route.path,
+            profile.targetBasePath ?? '',
+            profile.trailingSlash ?? 'preserve',
+          )
           let response
           try {
             response = await prepareTargetPage(page, url, {
@@ -579,7 +584,15 @@ await withBrowser(async (browser) => {
     try {
       for (const route of profile.routes) {
         if (filter && !filter.has(route.name)) continue
-        await preparePage(page, routeUrl(profile.baseUrl, route.path, profile.cloneBasePath ?? '', profile.trailingSlash ?? 'preserve'))
+        await preparePage(
+          page,
+          routeUrl(
+            profile.baseUrl,
+            route.path,
+            profile.cloneBasePath ?? '',
+            profile.trailingSlash ?? 'preserve',
+          ),
+        )
         const planned = sectionsFor(
           loadSectionsDocument(siteId, root).document,
           route.name,

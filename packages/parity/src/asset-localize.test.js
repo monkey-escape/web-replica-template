@@ -52,7 +52,10 @@ test('matchAssetUrl matches full URL, no-query fallback, and reports ambiguity',
     { key: 'a.png', url: 'https://x.test/p.png?v=1' },
     { key: 'b.png', url: 'https://x.test/p.png?v=2' },
   ])
-  assert.equal(matchAssetUrl('https://x.test/p.png', 'https://x.test/', ambiguous).status, 'ambiguous')
+  assert.equal(
+    matchAssetUrl('https://x.test/p.png', 'https://x.test/', ambiguous).status,
+    'ambiguous',
+  )
 })
 
 test('localizeAssetUrls rewrites img src and keeps surrounding bytes', () => {
@@ -68,7 +71,8 @@ test('localizeAssetUrls rewrites img src and keeps surrounding bytes', () => {
 })
 
 test('localizeAssetUrls rewrites root-relative and protocol-relative refs', () => {
-  const html = '<body><img src="/img/mark.svg"><source src="//target.test/fonts/title.ttf" type="font/ttf"></body>'
+  const html =
+    '<body><img src="/img/mark.svg"><source src="//target.test/fonts/title.ttf" type="font/ttf"></body>'
   const result = localize(html)
   assert.ok(result.html.includes(`<img src="${PREFIX}/mark.svg">`))
   assert.ok(result.html.includes(`<source src="${PREFIX}/title.ttf"`))
@@ -112,7 +116,8 @@ test('localizeAssetUrls counts missing when the local file is absent', () => {
 })
 
 test('localizeAssetUrls reports unmapped target assets and leaves them hotlinked', () => {
-  const html = '<body><img src="/img/missing.webp"><a href="/about">About</a><img src="https://other.test/pic.png"></body>'
+  const html =
+    '<body><img src="/img/missing.webp"><a href="/about">About</a><img src="https://other.test/pic.png"></body>'
   const result = localize(html)
   assert.ok(result.html.includes('src="/img/missing.webp"'))
   assert.ok(result.html.includes('href="/about"'))
@@ -229,8 +234,7 @@ test('localizeCssUrls reports unmapped and missing refs without rewriting them',
 })
 
 test('localizeCssUrls skips encoded fragment refs inside data URIs', () => {
-  const css =
-    `.icon { background: url("data:image/svg+xml;utf8,<svg viewBox='0 0 130 18'><defs><linearGradient id='a'/></defs><g fill='url(%23a)'><path d='M0 0'/></g></svg>"); }`
+  const css = `.icon { background: url("data:image/svg+xml;utf8,<svg viewBox='0 0 130 18'><defs><linearGradient id='a'/></defs><g fill='url(%23a)'><path d='M0 0'/></g></svg>"); }`
   const result = localizeCssUrls(css, {
     index: makeIndex(),
     baseUrl: 'https://target.test/css/site.css',

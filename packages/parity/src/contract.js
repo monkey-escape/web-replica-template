@@ -84,15 +84,6 @@ async function follow(url, fetchImpl, maxRedirects = DEFAULT_MAX_REDIRECTS) {
   return { ok: false, status: null, finalUrl: current, chain, error: 'too many redirects' }
 }
 
-function pathOf(url) {
-  try {
-    const parsed = new URL(url)
-    return `${parsed.pathname}${parsed.search}`
-  } catch {
-    return url
-  }
-}
-
 // 部署前缀不是路由身份：比较前剥掉各自的 base path。
 // 目标 / 与克隆 /sr/（cloneBasePath=/sr）应当视为同一文档。
 function stripBasePath(pathname, basePath) {

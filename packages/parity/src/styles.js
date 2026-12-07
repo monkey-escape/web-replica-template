@@ -160,7 +160,10 @@ export function mergeCapturedSections(document, routeName, viewportName, capture
     if (item.selector && !current.selector) current.selector = item.selector
     if (item.targetSelector) {
       current.targetSelector = item.targetSelector
-      current.targetSelectors = { ...(current.targetSelectors ?? {}), [viewportName]: item.targetSelector }
+      current.targetSelectors = {
+        ...(current.targetSelectors ?? {}),
+        [viewportName]: item.targetSelector,
+      }
     }
     if (item.heading) current.heading = item.heading
     if (item.styleProbes) current.styleProbes = item.styleProbes

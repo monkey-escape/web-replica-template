@@ -3,8 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { checkFileSoup, checkMaintainability, findHotlinks, tokenColorValues,
-  stripHtmlComments } from './maintain.js'
+import {
+  checkFileSoup,
+  checkMaintainability,
+  findHotlinks,
+  tokenColorValues,
+  stripHtmlComments,
+} from './maintain.js'
 
 test('hotlinks catch remote images and fonts, not ordinary anchors', () => {
   const source = `
@@ -20,11 +25,29 @@ test('hotlinks catch remote images and fonts, not ordinary anchors', () => {
 })
 
 test('readable files pass soup limits and oversized ones fail', () => {
-  assert.equal(checkFileSoup('a\n'.repeat(10), { maxLines: 20, maxBytes: 1000, maxAverageLineLength: 240 }).length, 0)
-  const long = checkFileSoup('a\n'.repeat(30), { maxLines: 20, maxBytes: 10_000, maxAverageLineLength: 240 })
-  assert.equal(long.some((item) => item.kind === 'source-too-long'), true)
-  const minified = checkFileSoup('x'.repeat(300), { maxLines: 1200, maxBytes: 10_000, maxAverageLineLength: 240 })
-  assert.equal(minified.some((item) => item.kind === 'source-unreadable'), true)
+  assert.equal(
+    checkFileSoup('a\n'.repeat(10), { maxLines: 20, maxBytes: 1000, maxAverageLineLength: 240 })
+      .length,
+    0,
+  )
+  const long = checkFileSoup('a\n'.repeat(30), {
+    maxLines: 20,
+    maxBytes: 10_000,
+    maxAverageLineLength: 240,
+  })
+  assert.equal(
+    long.some((item) => item.kind === 'source-too-long'),
+    true,
+  )
+  const minified = checkFileSoup('x'.repeat(300), {
+    maxLines: 1200,
+    maxBytes: 10_000,
+    maxAverageLineLength: 240,
+  })
+  assert.equal(
+    minified.some((item) => item.kind === 'source-unreadable'),
+    true,
+  )
 })
 
 test('maintainability fails a soup page with a hotlink and unused tokens', () => {
@@ -35,8 +58,14 @@ test('maintainability fails a soup page with a hotlink and unused tokens', () =>
   writeFileSync(join(dir, 'style.css'), 'body{color:#000}\n')
   const result = checkMaintainability(root, { tokens: { color: { ink: '#112233' } } })
   assert.equal(result.pass, false)
-  assert.equal(result.failures.some((item) => item.kind === 'hotlink'), true)
-  assert.equal(result.failures.some((item) => item.kind === 'tokens-unused'), true)
+  assert.equal(
+    result.failures.some((item) => item.kind === 'hotlink'),
+    true,
+  )
+  assert.equal(
+    result.failures.some((item) => item.kind === 'tokens-unused'),
+    true,
+  )
   rmSync(root, { recursive: true, force: true })
 })
 

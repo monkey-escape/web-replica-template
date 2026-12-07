@@ -53,13 +53,13 @@
 
 只借方法，不把别人的仓库搬进本模板。下列项目均以 MIT 说明；若以后要引用代码，需再核对当时的许可证，并保留原作者版权声明。本模板不复制它们的实现，尤其不采用 Perfect-Web-Clone 的 Vite+React 输出栈。
 
-| 项目 | 要借的模式 |
-| --- | --- |
+| 项目                                                                              | 要借的模式                                                                                                                   |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | [ericshang98/Perfect-Web-Clone](https://github.com/ericshang98/Perfect-Web-Clone) | DeepSeek Harness 插件；确定性 oracle（他们叫 pwc）；完成态是 `ready_for_review` 或 `failed_with_residuals`，不是模型口头通过 |
-| [Mahanaicoach/ai-site-cloner](https://github.com/Mahanaicoach/ai-site-cloner) | 采集计算样式；按区块做像素质量检查，而不是只看整页 |
-| [HarKro753/claude-copy](https://github.com/HarKro753/claude-copy) | 先采集 DOM 与计算样式；修的是上游原因（结构、token、布局），不是去改截图 |
-| [jongko54/webEmbedding](https://github.com/jongko54/webEmbedding) | 资源本地化后自检；运行时不再依赖目标站 |
-| [Marvin0212/ui-agent-loop](https://github.com/Marvin0212/ui-agent-loop) | 把失败归到具体元素/区块，形成可执行的下一刀 |
+| [Mahanaicoach/ai-site-cloner](https://github.com/Mahanaicoach/ai-site-cloner)     | 采集计算样式；按区块做像素质量检查，而不是只看整页                                                                           |
+| [HarKro753/claude-copy](https://github.com/HarKro753/claude-copy)                 | 先采集 DOM 与计算样式；修的是上游原因（结构、token、布局），不是去改截图                                                     |
+| [jongko54/webEmbedding](https://github.com/jongko54/webEmbedding)                 | 资源本地化后自检；运行时不再依赖目标站                                                                                       |
+| [Marvin0212/ui-agent-loop](https://github.com/Marvin0212/ui-agent-loop)           | 把失败归到具体元素/区块，形成可执行的下一刀                                                                                  |
 
 ## 6. 核心能力
 
@@ -119,13 +119,13 @@
 
 ### 6.8 诚实的完成态
 
-| 状态 | 含义 | 退出码 |
-| --- | --- | --- |
-| `incomplete` | 门禁未过，或某一相没有跑完 | 1 |
-| `failed` | 仍有 strict 路由或区块未 1:1，或可维护性未过且尚未 conclude | 2 |
-| `adapt_failed` | strict 与可维护性已过，只剩 adapt 差异 | 3 |
-| `failed_with_residuals` | 明确收工，残差和证据已写入报告 | 4 |
-| `ready_for_review` | 脚本裁定可提交人工查看；这仍不是「模型说完成」 | 0 |
+| 状态                    | 含义                                                        | 退出码 |
+| ----------------------- | ----------------------------------------------------------- | ------ |
+| `incomplete`            | 门禁未过，或某一相没有跑完                                  | 1      |
+| `failed`                | 仍有 strict 路由或区块未 1:1，或可维护性未过且尚未 conclude | 2      |
+| `adapt_failed`          | strict 与可维护性已过，只剩 adapt 差异                      | 3      |
+| `failed_with_residuals` | 明确收工，残差和证据已写入报告                              | 4      |
+| `ready_for_review`      | 脚本裁定可提交人工查看；这仍不是「模型说完成」              | 0      |
 
 `ready_for_review` 的前提：档案门禁通过、strict 结构与像素通过、可维护性通过、没有未允许的热链。它邀请人审查，不保证产品已经对外发布。
 

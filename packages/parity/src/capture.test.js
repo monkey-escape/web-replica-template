@@ -338,7 +338,10 @@ test('target capture reports distinguish a failed round from a published round',
   assert.equal(published.published, true)
   assert.equal(published.complete, true)
   assert.equal(published.summary.find((item) => item.route === 'catalog')?.captured, 3)
-  assert.equal(published.summary.find((item) => `${item.route}@${item.viewport}` === 'home@desktop')?.captured, 4)
+  assert.equal(
+    published.summary.find((item) => `${item.route}@${item.viewport}` === 'home@desktop')?.captured,
+    4,
+  )
 })
 
 test('buildStylesFixture records child probes next to container styles', () => {

@@ -21,7 +21,7 @@ node scripts/capture-animations.mjs --site <site-id> --json
 2. 用浏览器比较 `animationName`、computed timing、running animations 和伪元素样式。
 3. 滚动 reveal 站点在 profile 设置 `revealOnCapture: true`，目标和克隆都先滚动触发最终状态，再冻结截图。
 4. 截图/视觉测量时统一冻结：目标与克隆都在同一 fixed time 暂停，而不是让动画相位随机。冻结钩子覆盖 CSS、Web Animations、`window.anime.running` 和 GSAP globalTimeline；库不暴露暂停 API 时记录限制。
-4. JS/WAAPI/scroll-driven 动画需要单独记录触发器和状态；CSSOM 清单不会自动证明它们。
+5. JS/WAAPI/scroll-driven 动画需要单独记录触发器和状态；CSSOM 清单不会自动证明它们。
 
 ## 边界
 

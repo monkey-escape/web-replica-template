@@ -4,13 +4,13 @@
 
 ## 分类
 
-| 类别 | 例子 | 处理 |
-| --- | --- | --- |
-| evidence | `temp/clone-loop/*/report.json`、`actual/`、`diff/` PNG、结构/样式 JSON、provenance 摘要 | 保留；审查、复盘和失败复现依赖它 |
-| log | `*.log`、`*.jsonl`、`*.sha`、其他 JSON/text | 保留到任务结束；可压缩，不自动删 |
-| workspace | `temp/<task>/*-workspace/` 里的源码树 | 任务结束后删除或归档；不参与内容审查 |
-| cache | `temp/**/node_modules`、`dist`、`.wrangler`、`.vite`、`.turbo` | 随时可删；`audit-artifacts --apply-clean` 只处理这一类 |
-| secret-risk | `.env`、`wrangler.local.jsonc`、`deploy.local.jsonc`、私钥、credentials | 不共享、不提交；任务结束前手删或轮换 |
+| 类别        | 例子                                                                                     | 处理                                                   |
+| ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| evidence    | `temp/clone-loop/*/report.json`、`actual/`、`diff/` PNG、结构/样式 JSON、provenance 摘要 | 保留；审查、复盘和失败复现依赖它                       |
+| log         | `*.log`、`*.jsonl`、`*.sha`、其他 JSON/text                                              | 保留到任务结束；可压缩，不自动删                       |
+| workspace   | `temp/<task>/*-workspace/` 里的源码树                                                    | 任务结束后删除或归档；不参与内容审查                   |
+| cache       | `temp/**/node_modules`、`dist`、`.wrangler`、`.vite`、`.turbo`                           | 随时可删；`audit-artifacts --apply-clean` 只处理这一类 |
+| secret-risk | `.env`、`wrangler.local.jsonc`、`deploy.local.jsonc`、私钥、credentials                  | 不共享、不提交；任务结束前手删或轮换                   |
 
 判定以 `packages/parity/src/artifacts.js` 的 `classifyArtifactPath` 为准。
 

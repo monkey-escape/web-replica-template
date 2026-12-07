@@ -82,19 +82,19 @@ pnpm browsers
 
 必须有这些文件，而且不能是空壳：
 
-| 文件                                | 要写清楚的内容                                                     |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `analysis/overview.md`              | 整站怎么分路由。正文里要覆盖截图、结构、组件、交互、token 五件事   |
-| `analysis/screenshots/`             | 目标站整页截图，每个视口一份，例如 `home.desktop.png`、`home.mobile.png` |
-| `analysis/tokens.json`              | 颜色、字体、间距、圆角。实现时用这些值，不要另起一套               |
-| `analysis/components.md`            | 先列出共用组件（页头、页脚、导航、重复卡片等）和页面专用块；每个共用组件写明出现在哪些路由。没有共用块时必须写 `shared-components: none`。空壳或 `shared-components: pending` 不能过门禁 |
-| `analysis/interactions.md`          | 点击、提交、展开这类会改变页面的行为，以及成功时页面上应出现的文本 |
-| `structure.json`                    | 每条路由的地标、标题、组件、交互，顺序与 DOM 一致。某个视口结构不同时，可另写 `<route>.desktop` / `<route>.mobile` 键 |
-| `assets/README.md`                  | 本地媒体清单说明。分析阶段必须把公开图片、字体、视频下到 `assets/` |
-| `assets/manifest.json`              | 资源来源 URL 与稳定对象键                                          |
-| `api/manifest.json`                 | 公开 API mock 的决定：已捕获的 items，或明确的 `apiMocks: "none"`。缺文件或 `pending` 不能过门禁 |
-| `baselines/<route>.desktop.png`     | 桌面宽度 1440、缩放 1 的整页参考图                                 |
-| `baselines/<route>.mobile.png`      | 手机宽度 390、缩放 1 的整页参考图                                  |
+| 文件                            | 要写清楚的内容                                                                                                                                                                           |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `analysis/overview.md`          | 整站怎么分路由。正文里要覆盖截图、结构、组件、交互、token 五件事                                                                                                                         |
+| `analysis/screenshots/`         | 目标站整页截图，每个视口一份，例如 `home.desktop.png`、`home.mobile.png`                                                                                                                 |
+| `analysis/tokens.json`          | 颜色、字体、间距、圆角。实现时用这些值，不要另起一套                                                                                                                                     |
+| `analysis/components.md`        | 先列出共用组件（页头、页脚、导航、重复卡片等）和页面专用块；每个共用组件写明出现在哪些路由。没有共用块时必须写 `shared-components: none`。空壳或 `shared-components: pending` 不能过门禁 |
+| `analysis/interactions.md`      | 点击、提交、展开这类会改变页面的行为，以及成功时页面上应出现的文本                                                                                                                       |
+| `structure.json`                | 每条路由的地标、标题、组件、交互，顺序与 DOM 一致。某个视口结构不同时，可另写 `<route>.desktop` / `<route>.mobile` 键                                                                    |
+| `assets/README.md`              | 本地媒体清单说明。分析阶段必须把公开图片、字体、视频下到 `assets/`                                                                                                                       |
+| `assets/manifest.json`          | 资源来源 URL 与稳定对象键                                                                                                                                                                |
+| `api/manifest.json`             | 公开 API mock 的决定：已捕获的 items，或明确的 `apiMocks: "none"`。缺文件或 `pending` 不能过门禁                                                                                         |
+| `baselines/<route>.desktop.png` | 桌面宽度 1440、缩放 1 的整页参考图                                                                                                                                                       |
+| `baselines/<route>.mobile.png`  | 手机宽度 390、缩放 1 的整页参考图                                                                                                                                                        |
 
 档案里的 `viewports` 必须包含 `desktop`（宽度 1440）和 `mobile`（宽度 390）。这是 ShopSite 实践，不要只测一个桌面宽度。截图前会隐藏滚动条，避免整页宽度变成 1457。
 
@@ -254,7 +254,7 @@ node scripts/clone-loop.mjs --site <site-id>
 | 1   | 分析或陷阱门禁没过，或某一相没有跑完                                                                              |
 | 2   | 还有 strict 路由不是 1:1。必须继续修，不能把该路由改成 adapt，也不能给它加 `accepted` 或放宽 `strictMaxDiffRatio` |
 | 3   | 只剩 adapt 路由失败。先修；只有 `docs/adapt.md` 允许的那类差异才能写进档案                                        |
-| 4   | `--conclude` 后带着残差收工（`failed_with_residuals`），不是通过                                      |
+| 4   | `--conclude` 后带着残差收工（`failed_with_residuals`），不是通过                                                  |
 
 strict 的像素差比例默认是 0。缺参考图（`baseline-missing`）也算没过。
 
@@ -321,7 +321,6 @@ node scripts/recap-daily.mjs --apply-clean     # 腐烂文件 + temp 缓存
 - 整站任务每一轮只修 `report.next`；单页任务可合并同路由、同阶段、证据明确且互不影响的残差，每批只复验一次（见 `web-replica-parity` skill）。`stuck` 为 true 时停止并跑复盘，不要反复修同一项。
 - 还没对齐又必须收工时，用 `--conclude` 留下 `failed_with_residuals` 和证据，不要假装通过。
 
-
 ## 7. 目标站更新后：先对比，再接受，再测差值
 
 文档里说的「更新」如果是指把本模板当 `upstream` 做 `git fetch`，那是同步模板代码，不是目标站改版。目标站增加功能、页面，或布局 / 公开 API 有变化时，走下面这条按需流程（不是定时监控）：
@@ -341,7 +340,6 @@ node scripts/compare-target.mjs --site <site-id> --accept
 刷新参考图只允许发生在这次接受 / 分析步骤，不能写进修复循环。细节见 `docs/target-update.md`。
 
 ## 模板自检
-
 
 不启动浏览器也可以确认门禁和比较函数：
 

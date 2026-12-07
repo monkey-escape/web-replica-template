@@ -88,7 +88,11 @@ test('fixed and sticky boxes match their captured rendering positions', async ()
         const scrolled = await measureAndShoot(page, dir, viewport)
         assert.equal(scrolled.boxes.fixed.y, 0, 'fixed box keeps the page-top position')
         assert.equal(scrolled.boxes.sticky.y, 1000, 'sticky box follows the stuck position')
-        assert.equal(scrolled.red.length, 0, 'fixed bars are not painted in a scrolled full-page capture')
+        assert.equal(
+          scrolled.red.length,
+          0,
+          'fixed bars are not painted in a scrolled full-page capture',
+        )
         assert.equal(scrolled.blue[0], 1000, 'sticky band paints where its box says')
 
         // 场景 3：滚回顶部后 fixed 重新进入截图，公式与渲染位置仍一致。

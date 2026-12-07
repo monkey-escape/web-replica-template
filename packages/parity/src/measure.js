@@ -345,7 +345,12 @@ export async function measureSite(siteId, root = repoRoot) {
             failures.push({ kind: 'missing', key: 'structure', item: key })
           }
 
-          const url = routeUrl(profile.baseUrl, route.path, profile.cloneBasePath ?? '', profile.trailingSlash ?? 'preserve')
+          const url = routeUrl(
+            profile.baseUrl,
+            route.path,
+            profile.cloneBasePath ?? '',
+            profile.trailingSlash ?? 'preserve',
+          )
           let styleSections = []
           let semanticSections = []
           try {

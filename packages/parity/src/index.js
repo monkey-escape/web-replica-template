@@ -56,7 +56,12 @@ export { checkContract } from './contract.js'
 export { captureAnimations, summarizeAnimations } from './animations.js'
 export { loopReportPath, writeJson } from './report.js'
 export { findRot } from './rot.js'
-export { auditArtifacts, classifyArtifactPath, cleanTempCache, writeRunManifest } from './artifacts.js'
+export {
+  auditArtifacts,
+  classifyArtifactPath,
+  cleanTempCache,
+  writeRunManifest,
+} from './artifacts.js'
 export { compareStructure, listDiff } from './structure.js'
 export { baselinePath, comparePng, comparePngFiles, maxDiffRatioFor } from './visual.js'
 export { checkMaintainability } from './maintain.js'

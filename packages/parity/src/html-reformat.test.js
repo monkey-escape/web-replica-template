@@ -7,7 +7,8 @@ function compact(html) {
 }
 
 test('reformatHtml breaks only between block siblings and keeps inline runs attached', () => {
-  const html = '<html><body><div class="a"><span>x</span><span>y</span><div class="b"><p>t</p><ul><li>1</li><li>2</li></ul></div></div></body></html>'
+  const html =
+    '<html><body><div class="a"><span>x</span><span>y</span><div class="b"><p>t</p><ul><li>1</li><li>2</li></ul></div></div></body></html>'
   const result = reformatHtml(html)
   // inline span 兄弟之间不断行。
   assert.ok(result.html.includes('<span>x</span><span>y</span>'))

@@ -12,7 +12,9 @@ export function implementationSiteIds(root) {
   const dir = join(root, 'fixtures/sites')
   if (!existsSync(dir)) return []
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== 'example' && !entry.name.startsWith('.'))
+    .filter(
+      (entry) => entry.isDirectory() && entry.name !== 'example' && !entry.name.startsWith('.'),
+    )
     .map((entry) => entry.name)
 }
 
@@ -46,7 +48,12 @@ export function collectReports(root) {
         complete: payload.complete === true,
       })
     } catch {
-      reports.push({ file: `temp/clone-loop/${site.name}/report.json`, siteId: site.name, status: null, complete: false })
+      reports.push({
+        file: `temp/clone-loop/${site.name}/report.json`,
+        siteId: site.name,
+        status: null,
+        complete: false,
+      })
     }
   }
   return reports
@@ -113,10 +120,14 @@ export function assessRemotes(remotes = []) {
   const originIsTemplate = Boolean(origin && /web-replica-template/.test(origin.url ?? ''))
   const upstreamIsTemplate = Boolean(upstream && /web-replica-template/.test(upstream.url ?? ''))
   if (originIsTemplate && !upstreamIsTemplate) {
-    issues.push('origin points at the public template. Keep the implementation repo on a private origin, and add the template as git remote "upstream".')
+    issues.push(
+      'origin points at the public template. Keep the implementation repo on a private origin, and add the template as git remote "upstream".',
+    )
   }
   if (!upstreamIsTemplate) {
-    issues.push(`add the public template as git remote "upstream": git remote add upstream ${DEFAULT_TEMPLATE_REMOTE}`)
+    issues.push(
+      `add the public template as git remote "upstream": git remote add upstream ${DEFAULT_TEMPLATE_REMOTE}`,
+    )
   }
   return {
     ok: upstreamIsTemplate,
@@ -128,7 +139,6 @@ export function assessRemotes(remotes = []) {
 }
 
 export function parseActiveTrapIds(markdown) {
-
   const section = (markdown ?? '').split('## Active traps')[1] ?? ''
   return [...section.matchAll(/^id:\s*(trap-\d+)/gm)].map((match) => match[1])
 }
@@ -149,7 +159,9 @@ export function extractActiveTrapBlocks(markdown) {
 
 export function mergeTraps(templateMarkdown, implementationMarkdown) {
   const templateIds = new Set(parseActiveTrapIds(templateMarkdown))
-  const incoming = extractActiveTrapBlocks(implementationMarkdown).filter((block) => !templateIds.has(block.id))
+  const incoming = extractActiveTrapBlocks(implementationMarkdown).filter(
+    (block) => !templateIds.has(block.id),
+  )
   if (incoming.length === 0) {
     return { markdown: templateMarkdown, added: [] }
   }
@@ -193,7 +205,8 @@ export function validateExperience(root) {
       continue
     }
     for (const file of regressionFiles(value)) {
-      if (!existsSync(resolve(root, file))) errors.push(`${relative}: regression test missing: ${file}`)
+      if (!existsSync(resolve(root, file)))
+        errors.push(`${relative}: regression test missing: ${file}`)
     }
   }
 
@@ -206,17 +219,25 @@ export function validateExperience(root) {
     seen.add(block.id)
     const source = /^source_lesson:\s*(\S+)\s*$/m.exec(block.text)?.[1]
     if (!source) errors.push(`${block.id}: missing source_lesson`)
-    else if (!existsSync(resolve(root, source))) errors.push(`${block.id}: source_lesson missing: ${source}`)
+    else if (!existsSync(resolve(root, source)))
+      errors.push(`${block.id}: source_lesson missing: ${source}`)
     const value = parseRegressionTests(block.text)
     if (!value) {
       warnings.push(`${block.id}: no regression_tests field`)
       continue
     }
     for (const file of regressionFiles(value)) {
-      if (!existsSync(resolve(root, file))) errors.push(`${block.id}: regression test missing: ${file}`)
+      if (!existsSync(resolve(root, file)))
+        errors.push(`${block.id}: regression test missing: ${file}`)
     }
   }
-  return { ok: errors.length === 0, errors, warnings, lessons, traps: blocks.map((item) => item.id) }
+  return {
+    ok: errors.length === 0,
+    errors,
+    warnings,
+    lessons,
+    traps: blocks.map((item) => item.id),
+  }
 }
 
 export function promotionReadiness(root, options = {}) {
@@ -227,13 +248,19 @@ export function promotionReadiness(root, options = {}) {
   const hasReady = reports.some((item) => item.status === 'ready_for_review')
   const hasRecapFailure = reports.some((item) => item.status === 'failed_with_residuals')
   if (siteIds.length === 0) {
-    reasons.push('run this from an implementation repo (a site other than example), not from the template')
+    reasons.push(
+      'run this from an implementation repo (a site other than example), not from the template',
+    )
   } else {
     if (lessons.length === 0) {
-      reasons.push('write and edit a lesson first: node scripts/clone-loop.mjs --site <site-id> --write-lesson --slug <slug>')
+      reasons.push(
+        'write and edit a lesson first: node scripts/clone-loop.mjs --site <site-id> --write-lesson --slug <slug>',
+      )
     }
     if (!hasReady && !hasRecapFailure) {
-      reasons.push('wait until clone-loop is ready_for_review, or write a lesson after failed_with_residuals')
+      reasons.push(
+        'wait until clone-loop is ready_for_review, or write a lesson after failed_with_residuals',
+      )
     }
   }
   return {
@@ -278,11 +305,11 @@ export function planPromotion(root, options = {}) {
     })
   }
 
-  const localTraps = options.implementationTraps ?? (
-    existsSync(join(root, EXPERIENCE_TRAPS_FILE))
+  const localTraps =
+    options.implementationTraps ??
+    (existsSync(join(root, EXPERIENCE_TRAPS_FILE))
       ? readFileSync(join(root, EXPERIENCE_TRAPS_FILE), 'utf8')
-      : ''
-  )
+      : '')
   const traps = mergeTraps(templateTraps || defaultTrapsSkeleton(), localTraps)
   if (traps.added.length > 0) {
     files.push({
@@ -298,9 +325,13 @@ export function planPromotion(root, options = {}) {
     ok: readiness.ok && blocked.length === 0 && files.length > 0,
     reasons: [
       ...readiness.reasons,
-      ...blocked.map((item) => `${item.path} looks like it contains a secret and cannot be promoted`),
+      ...blocked.map(
+        (item) => `${item.path} looks like it contains a secret and cannot be promoted`,
+      ),
       ...(readiness.ok && blocked.length === 0 && files.length === 0
-        ? ['nothing new to promote: lessons already exist on the template and there are no new traps']
+        ? [
+            'nothing new to promote: lessons already exist on the template and there are no new traps',
+          ]
         : []),
     ],
     hostnames,
@@ -323,7 +354,9 @@ export function formatPromotionPlan(plan) {
     return lines.join('\n')
   }
   lines.push('Ready to promote reusable experience to the template.')
-  lines.push('This copies only docs/experience lessons and new traps. It does not copy apps, fixtures, baselines, or API data.')
+  lines.push(
+    'This copies only docs/experience lessons and new traps. It does not copy apps, fixtures, baselines, or API data.',
+  )
   if (plan.hasReady) lines.push('Timing: a clone-loop report is ready_for_review.')
   else if (plan.hasRecapFailure) lines.push('Timing: a lesson exists after failed_with_residuals.')
   for (const file of plan.files) {

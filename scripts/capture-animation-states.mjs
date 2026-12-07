@@ -54,7 +54,12 @@ const output = await withBrowser(async (browser) => {
     for (const route of routes) {
       const page = await newPage(browser, viewport)
       try {
-        const url = routeUrl(profile.targetBaseUrl, route.path, profile.targetBasePath ?? '', profile.trailingSlash ?? 'preserve')
+        const url = routeUrl(
+          profile.targetBaseUrl,
+          route.path,
+          profile.targetBasePath ?? '',
+          profile.trailingSlash ?? 'preserve',
+        )
         await page.goto(url, { waitUntil: 'load', timeout: 30000 })
         await page.evaluate(async () => {
           await document.fonts?.ready

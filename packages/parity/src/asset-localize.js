@@ -71,12 +71,7 @@ export function buildAssetUrlIndex(items) {
 function resolveRef(raw, baseUrl) {
   const value = String(raw ?? '').trim()
   // %23 是编码后的 #：data URI 内嵌 SVG 的 fill='url(%23a)' 片段引用不是资源。
-  if (
-    !value ||
-    value.startsWith('#') ||
-    value.startsWith('%23') ||
-    SKIP_SCHEMES.test(value)
-  ) {
+  if (!value || value.startsWith('#') || value.startsWith('%23') || SKIP_SCHEMES.test(value)) {
     return null
   }
   try {

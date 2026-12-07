@@ -10,7 +10,6 @@ import {
   capturesExpectedEvidence,
   compareTargetSite,
   recaptureTargetToStaging,
-  reportPaths,
   stagingRoot,
   writeTargetUpdateReport,
 } from './target-update.js'
@@ -157,7 +156,15 @@ test('target refresh writes structure per structureKey and viewport without over
     meta.evidence = incomplete
     meta.complete = false
     writeJson(metaFile, meta)
-    writeTargetUpdateReport('demo', { ...report, stagingRoot: staging, capture: { ...report.capture, complete: false, evidence: incomplete } }, root)
+    writeTargetUpdateReport(
+      'demo',
+      {
+        ...report,
+        stagingRoot: staging,
+        capture: { ...report.capture, complete: false, evidence: incomplete },
+      },
+      root,
+    )
     assert.throws(() => acceptTargetUpdate('demo', { root }), /incomplete target evidence/)
   } finally {
     await fixture.close()

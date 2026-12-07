@@ -42,14 +42,19 @@ if (args.help) {
 
 if (args['self-test']) {
   const text = help.toString()
-  if (!text.includes('--accept') || !text.includes('target-update') || !text.includes('fixtures/sites/')) {
+  if (
+    !text.includes('--accept') ||
+    !text.includes('target-update') ||
+    !text.includes('fixtures/sites/')
+  ) {
     throw new Error('help text must document staging, fixtures, and --accept')
   }
   if (!text.includes('not a scheduled watcher') || !text.includes('clone-loop')) {
     throw new Error('help text must say this is on-demand and not part of clone-loop')
   }
   // 对比和接受的行为由 packages/parity/src/target-update.test.js 覆盖；这里只确认入口和拒绝条件。
-  const { acceptTargetUpdate, reportPaths: pathsFor } = await import('@replica/parity/target-update')
+  const { acceptTargetUpdate, reportPaths: pathsFor } =
+    await import('@replica/parity/target-update')
   const missing = pathsFor('__missing_site__', repoRoot)
   let failed = false
   try {
@@ -61,7 +66,8 @@ if (args['self-test']) {
   if (existsSync(new URL('./clone-loop.mjs', import.meta.url)) === false) {
     throw new Error('expected clone-loop.mjs to exist beside this script')
   }
-  if (missing.json.includes('fixtures/sites/')) throw new Error('report must live under temp/clone-loop, not fixtures')
+  if (missing.json.includes('fixtures/sites/'))
+    throw new Error('report must live under temp/clone-loop, not fixtures')
   console.log('compare-target self-test passed')
   process.exit(0)
 }
@@ -87,7 +93,11 @@ if (args.accept) {
     }
     console.log(`Log: ${paths.accepted}`)
     console.log('Analyze the delta (shared components first, then pages) before editing apps/web.')
-    console.log('Then run node scripts/clone-loop.mjs --site ' + siteId + ' and repair only changed/failed routes.')
+    console.log(
+      'Then run node scripts/clone-loop.mjs --site ' +
+        siteId +
+        ' and repair only changed/failed routes.',
+    )
     process.exit(0)
   } catch (error) {
     console.error(`compare-target: ${error.message}`)
@@ -107,7 +117,11 @@ if (!args['from-staging']) {
 
 const report = compareTargetSite(siteId, { root })
 writeTargetUpdateReport(siteId, report, root)
-console.log(report.status === 'unchanged' ? 'No target drift detected.' : `Target changes detected (${report.status}).`)
+console.log(
+  report.status === 'unchanged'
+    ? 'No target drift detected.'
+    : `Target changes detected (${report.status}).`,
+)
 console.log(`status: ${report.status}`)
 console.log(`next: ${report.next}`)
 console.log(`Report: ${paths.json}`)

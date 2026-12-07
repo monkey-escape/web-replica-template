@@ -33,8 +33,6 @@ regression_tests: path/to/test.js (或 manual: 原因)
 
 ## Active traps
 
-
-
 id: trap-0001
 status: active
 surfaces: [media, next-image, parity]

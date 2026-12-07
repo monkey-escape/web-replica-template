@@ -136,7 +136,10 @@ export function checkMaintainability(root, options = {}) {
       .filter((file) => extname(file) === '.css')
       .map((file) => readFileSync(file, 'utf8'))
       .join('\n')
-    if (colors.length > 0 && !colors.some((color) => css.toLowerCase().includes(color.toLowerCase()))) {
+    if (
+      colors.length > 0 &&
+      !colors.some((color) => css.toLowerCase().includes(color.toLowerCase()))
+    ) {
       failures.push(
         failure(
           'tokens-unused',

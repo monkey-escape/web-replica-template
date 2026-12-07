@@ -150,7 +150,6 @@
   - ScrollReveal 目标/克隆状态差异证明“静态 DOM 快照”不能替代滚动序列。
   - base path 未实现。
 
-
 ## 第三轮结果
 
 - visual 已按 `animationStates` 生成：
@@ -168,7 +167,6 @@
 - 定向测试：visual/shoot/clone/oracle/animation-state 共 26 个通过。
 - 全量 `pnpm test` 本轮被既有浏览器用例拖到超时，未作为通过依据；此前全量为 220 Node + 5 API。
 
-
 ## 第四轮结果
 
 - base path 端到端：
@@ -185,7 +183,6 @@
 - 未改：
   - 尾斜杠策略。
   - `css-trace` / `target-update` 已传 base path 和尾斜杠策略。
-
 
 ## 第五轮结果
 
@@ -207,7 +204,6 @@
   - contract：`PASS aos /`。
 - 定向测试：base path/trailing/profile/route/contract/capture/shoot/visual 共 67+ 通过。
 
-
 ## 第六轮结果
 
 - `capture-html` 已接入自动 splitter。
@@ -216,7 +212,6 @@
   - clone 入口自动生成 8 个 partial。
   - include 链完整：header + 6 section + footer。
 - 加 `capture-html --self-test`，进入 `pnpm test`。
-
 
 ## 第七轮结果
 
@@ -230,7 +225,6 @@
   - v-gsap：hydration required + `cover.png` hotlink，gate 失败。
   - GSAP Vault：`og:image` hotlink，gate 失败。
 - 全量测试：225 Node + 5 API 通过。
-
 
 ## 第八轮结果（2026-11-28）
 
@@ -247,7 +241,6 @@
 - **跨站点回归矩阵**：replay manifest 支持 `expect.hydration`（required/static/partial），probe 抓一次公开首页核对 `detectHydration` 分类；`sites.example.json` 覆盖静态动画、scroll reveal、hydration required 等能力类。真实 `sites.json` 保持 gitignore。
 - 测试：asset-localize 12 个用例；visual 状态预算 2 个；schedule/oracle 状态身份与 canvas 证据 3 个；replay self-test 扩展 hydration 断言。
 - 本轮新增均为纯 Node 用例，可直接进 `pnpm test`。
-
 
 ## 第九轮结果（2026-11-28，续）
 
@@ -281,7 +274,6 @@
 4. **跨站矩阵落地**：`tests/replay/sites.json`（本地）补 aos-demo / scrollreveal 条目 + `expect.hydration`；跑一次真实 replay 留 `temp/replay/` 证据。
 5. **TASK-015~018 回执推进**：AST/CDP 跨站对照需要 dsh harness 会话，按任务单串行执行；未回执前不当作已完成契约。
 
-
 ## 第十轮结果（2026-11-28，续：P1 执行）
 
 - **AOS 样本完整验收通过**：`clone-loop` 退出 0，`status=ready_for_review`，`exactPixel` 为空（四状态比较零精确像素差），`check-contract` PASS（base path `/aos` 端到端）。这是首个用 capture-html 产物起步、按五步走完的样本。
@@ -301,7 +293,6 @@
 
 - maintainability 扫描对 HTML 注释的处理评估（跳过注释 vs 保留）。
 
-
 ## 第十一轮结果（2026-11-28，续：ScrollReveal 五步完成）
 
 - **ScrollReveal 样本完整验收通过**：`clone-loop` 退出 0，`status=ready_for_review`，`exactPixel` 为空；`check-contract` PASS（cloneBasePath `/sr` 前缀语义修复后）。这是首个纯 div 布局、reset 型 reveal、带实时数据的样本闭环。
@@ -315,7 +306,6 @@
   - `stripHtmlComments`（maintain.js）：hotlink 扫描跳过 HTML 注释（条件注释旧 shim、注释掉的 dev 引用不再误报），script 字符串里的 `<!--` 不受影响。
 - **测试**：html-reformat 3 例、maintain 注释 2 例、contract base path 1 例，均进入 `pnpm test`。
 
-
 ## 第十二轮结果（2026-12-07）
 
 - **跨站 replay 矩阵落地**：`tests/replay/sites.json`（本地，gitignored）补 aos-demo 与 scrollreveal 条目 + `expect.hydration`。真实跑：
@@ -326,5 +316,5 @@
 - **sticky 测框语义定论（trap-0017 补全）**：受控实验（scroll 0 / 500 / 1000）确认 Chromium captureBeyondViewport 行为：
   - scroll 0：fixed 渲染在页面顶部，sticky 渲染在布局位置；
   - 滚动后：fixed **不进入**整页截图，sticky 渲染在当前卡住位置（= rect.y + scrollY）。
-  结论：fixed 不加滚动偏移、sticky 保留——现有公式无需改动；新增 `section-boxes-e2e.test.js`（本地 HTTP + 真实浏览器 + PNG 行扫描）把两条规则与截图渲染位置钉在一起，包含"滚动后 fixed 无像素"的契约断言。
+    结论：fixed 不加滚动偏移、sticky 保留——现有公式无需改动；新增 `section-boxes-e2e.test.js`（本地 HTTP + 真实浏览器 + PNG 行扫描）把两条规则与截图渲染位置钉在一起，包含"滚动后 fixed 无像素"的契约断言。
 - **maintainability 注释语义**：P0 轮已实现 `stripHtmlComments`，本轮确认无遗留评估项。

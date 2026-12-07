@@ -33,16 +33,108 @@ test('public JSON GETs are accepted and privileged or credentialed traffic is sk
   assert.equal(ok.key, 'get/api-catalog')
   // 导航抓取仍禁止打开 /api/ 页面；被动监听公开 JSON 是允许的。
 
-  assert.equal(classifyApiResponse({ method: 'POST', url: 'https://www.example.com/api/catalog', status: 200, contentType: 'application/json', body: '{}' }).reason, 'write-or-unsupported-method')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/requisition', status: 200, contentType: 'application/json', body: '{}' }).reason, 'blocked-path')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/login', status: 200, contentType: 'application/json', body: '{}' }).reason, 'blocked-path')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/api/me', status: 200, contentType: 'application/json', requestHeaders: { authorization: 'Bearer x' }, body: '{}' }).reason, 'credential-header')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/api/me', status: 200, contentType: 'application/json', responseHeaders: { 'set-cookie': 'sid=1' }, body: '{}' }).reason, 'credential-header')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/', status: 200, contentType: 'text/html', resourceType: 'document', body: '<html></html>' }).reason, 'resource-type')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/', status: 200, contentType: 'text/html', body: '<html></html>' }).reason, 'html-document')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/hero.webp', status: 200, contentType: 'image/webp', resourceType: 'image' }).reason, 'resource-type')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.example.com/hero.webp', status: 200, contentType: 'image/webp' }).reason, 'media')
-  assert.equal(classifyApiResponse({ method: 'GET', url: 'https://www.googletagmanager.com/gtm.js', status: 200, contentType: 'application/json', body: '{}' }).reason, 'tracker')
+  assert.equal(
+    classifyApiResponse({
+      method: 'POST',
+      url: 'https://www.example.com/api/catalog',
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    }).reason,
+    'write-or-unsupported-method',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/requisition',
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    }).reason,
+    'blocked-path',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/login',
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    }).reason,
+    'blocked-path',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/api/me',
+      status: 200,
+      contentType: 'application/json',
+      requestHeaders: { authorization: 'Bearer x' },
+      body: '{}',
+    }).reason,
+    'credential-header',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/api/me',
+      status: 200,
+      contentType: 'application/json',
+      responseHeaders: { 'set-cookie': 'sid=1' },
+      body: '{}',
+    }).reason,
+    'credential-header',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/',
+      status: 200,
+      contentType: 'text/html',
+      resourceType: 'document',
+      body: '<html></html>',
+    }).reason,
+    'resource-type',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/',
+      status: 200,
+      contentType: 'text/html',
+      body: '<html></html>',
+    }).reason,
+    'html-document',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/hero.webp',
+      status: 200,
+      contentType: 'image/webp',
+      resourceType: 'image',
+    }).reason,
+    'resource-type',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.example.com/hero.webp',
+      status: 200,
+      contentType: 'image/webp',
+    }).reason,
+    'media',
+  )
+  assert.equal(
+    classifyApiResponse({
+      method: 'GET',
+      url: 'https://www.googletagmanager.com/gtm.js',
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    }).reason,
+    'tracker',
+  )
   assert.equal(
     classifyApiResponse({
       method: 'GET',
@@ -58,15 +150,12 @@ test('public JSON GETs are accepted and privileged or credentialed traffic is sk
 })
 
 test('API mock manifests merge items and keep skipped reasons', () => {
-  const merged = mergeApiManifest(
-    emptyApiManifest('demo', 'none'),
-    {
-      siteId: 'demo',
-      apiMocks: 'captured',
-      items: [{ key: 'get/api-health', method: 'GET', path: '/api/health' }],
-      skipped: [{ url: 'https://www.example.com/api/me', reason: 'credential-header' }],
-    },
-  )
+  const merged = mergeApiManifest(emptyApiManifest('demo', 'none'), {
+    siteId: 'demo',
+    apiMocks: 'captured',
+    items: [{ key: 'get/api-health', method: 'GET', path: '/api/health' }],
+    skipped: [{ url: 'https://www.example.com/api/me', reason: 'credential-header' }],
+  })
   assert.equal(merged.apiMocks, 'captured')
   assert.equal(merged.items[0].key, 'get/api-health')
   const again = mergeApiManifest(merged, {

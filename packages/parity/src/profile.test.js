@@ -63,9 +63,15 @@ test('optional targetBaseUrl must be a credential-free http(s) origin', () => {
     ],
     routes: [{ name: 'home', path: '/', mode: 'strict' }],
   }
-  writeFileSync(join(dir, 'demo.json'), JSON.stringify({ ...base, targetBaseUrl: 'https://www.example.com/path' }))
+  writeFileSync(
+    join(dir, 'demo.json'),
+    JSON.stringify({ ...base, targetBaseUrl: 'https://www.example.com/path' }),
+  )
   assert.equal(loadProfile('demo', root).targetBaseUrl, 'https://www.example.com')
-  writeFileSync(join(dir, 'demo.json'), JSON.stringify({ ...base, targetBaseUrl: 'https://user:pass@example.com' }))
+  writeFileSync(
+    join(dir, 'demo.json'),
+    JSON.stringify({ ...base, targetBaseUrl: 'https://user:pass@example.com' }),
+  )
   assert.throws(() => loadProfile('demo', root), /credentials/)
   rmSync(root, { recursive: true, force: true })
 })

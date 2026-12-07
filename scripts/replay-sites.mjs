@@ -178,7 +178,9 @@ for (const site of manifest.sites) {
     if (site.expect?.hydration) {
       try {
         hydration = hydrationLabel(
-          await probeHydration(typeof site.target === 'string' ? site.target : profile.targetBaseUrl),
+          await probeHydration(
+            typeof site.target === 'string' ? site.target : profile.targetBaseUrl,
+          ),
         )
         errors.push(...checkHydrationExpectation(hydration, site.expect.hydration))
       } catch (error) {

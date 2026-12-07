@@ -36,7 +36,11 @@ test('the template repo with only example is not an implementation repo', () => 
 test('promotion waits for a lesson and a finished loop', () => {
   const root = writeImpl({
     'fixtures/sites/trial/analysis/overview.md': '# trial\n',
-    'temp/clone-loop/trial/report.json': JSON.stringify({ siteId: 'trial', status: 'failed', complete: true }),
+    'temp/clone-loop/trial/report.json': JSON.stringify({
+      siteId: 'trial',
+      status: 'failed',
+      complete: true,
+    }),
   })
   const ready = promotionReadiness(root)
   assert.equal(ready.ok, false)
@@ -45,12 +49,6 @@ test('promotion waits for a lesson and a finished loop', () => {
 })
 
 test('a ready_for_review report plus a new lesson can be promoted, with site names redacted', () => {
-  const lesson = `# 2026-11-22 perceptual pass
-
-- site: peptidewholesalers
-
-Do not treat a ${'peptidewholesalers'}.com pass at threshold 0.1 as exact 1:1.
-`
   // use a hostname from the profile rather than baking a typo
   const root = writeImpl({
     'fixtures/sites/peptidewholesalers/analysis/overview.md': '# trial\n',
@@ -67,7 +65,10 @@ Do not treat a ${'peptidewholesalers'}.com pass at threshold 0.1 as exact 1:1.
       complete: true,
     }),
   })
-  const plan = planPromotion(root, { templateLessons: [], templateTraps: '# 陷阱库\n\n## Active traps\n\n当前没有。\n' })
+  const plan = planPromotion(root, {
+    templateLessons: [],
+    templateTraps: '# 陷阱库\n\n## Active traps\n\n当前没有。\n',
+  })
   assert.equal(plan.ok, true)
   assert.equal(plan.files.length, 1)
   assert.equal(plan.files[0].path, 'docs/experience/lessons/2026-11-22-perceptual-pass.md')
@@ -83,7 +84,11 @@ test('lessons already on the template and empty traps are not promoted again', (
     'fixtures/sites/trial/analysis/overview.md': '# trial\n',
     'docs/experience/lessons/2026-11-22-already.md': '# already\n',
     'docs/experience/traps.md': `# 陷阱库\n\n## Active traps\n\n当前没有。\n`,
-    'temp/clone-loop/trial/report.json': JSON.stringify({ siteId: 'trial', status: 'ready_for_review', complete: true }),
+    'temp/clone-loop/trial/report.json': JSON.stringify({
+      siteId: 'trial',
+      status: 'ready_for_review',
+      complete: true,
+    }),
   })
   const plan = planPromotion(root, {
     templateLessons: ['2026-11-22-already.md'],
@@ -96,7 +101,8 @@ test('lessons already on the template and empty traps are not promoted again', (
 test('failed_with_residuals can be promoted once a lesson exists', () => {
   const root = writeImpl({
     'fixtures/sites/trial/analysis/overview.md': '# trial\n',
-    'docs/experience/lessons/2026-11-22-order.md': '# order\n\nShared chrome appeared in the wrong order.\n',
+    'docs/experience/lessons/2026-11-22-order.md':
+      '# order\n\nShared chrome appeared in the wrong order.\n',
     'temp/clone-loop/trial/report.json': JSON.stringify({
       siteId: 'trial',
       status: 'failed_with_residuals',
@@ -114,7 +120,11 @@ test('a lesson with a secret is refused', () => {
   const root = writeImpl({
     'fixtures/sites/trial/analysis/overview.md': '# trial\n',
     'docs/experience/lessons/2026-11-22-secret.md': 'api_key: abcdef\n',
-    'temp/clone-loop/trial/report.json': JSON.stringify({ siteId: 'trial', status: 'ready_for_review', complete: true }),
+    'temp/clone-loop/trial/report.json': JSON.stringify({
+      siteId: 'trial',
+      status: 'ready_for_review',
+      complete: true,
+    }),
   })
   const plan = planPromotion(root)
   assert.equal(plan.ok, false)
@@ -133,7 +143,9 @@ test('new trap ids are appended and existing template traps are kept', () => {
 
 test('a lesson filename containing the site id is redacted', () => {
   assert.equal(
-    redactPath('docs/experience/lessons/2026-11-22-peptidewholesalers-first-loop.md', ['peptidewholesalers']),
+    redactPath('docs/experience/lessons/2026-11-22-peptidewholesalers-first-loop.md', [
+      'peptidewholesalers',
+    ]),
     'docs/experience/lessons/2026-11-22-trial-site-first-loop.md',
   )
   const root = writeImpl({
@@ -147,7 +159,10 @@ test('a lesson filename containing the site id is redacted', () => {
   })
   const plan = planPromotion(root, { templateLessons: [], templateTraps: '' })
   assert.equal(plan.files[0].path, 'docs/experience/lessons/2026-11-22-trial-site-first-loop.md')
-  assert.equal(plan.files[0].sourcePath, 'docs/experience/lessons/2026-11-22-peptidewholesalers-first-loop.md')
+  assert.equal(
+    plan.files[0].sourcePath,
+    'docs/experience/lessons/2026-11-22-peptidewholesalers-first-loop.md',
+  )
 })
 
 test('a PR requires upstream to be the public template, not origin', () => {
@@ -164,7 +179,6 @@ test('a PR requires upstream to be the public template, not origin', () => {
   assert.equal(good.ok, true)
   assert.equal(good.pushRemote, 'upstream')
 })
-
 
 test('experience validation checks trap ids, source lessons, and regression paths', () => {
   const root = writeImpl({

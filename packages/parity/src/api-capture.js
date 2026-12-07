@@ -32,7 +32,9 @@ const MAX_BODY_BYTES = 1_000_000
 const OBJECT_KEY = /^(?!.*(?:^|\/)\.\.(?:\/|$))[a-zA-Z0-9][a-zA-Z0-9._/-]*$/
 
 export function isApiObjectKey(value) {
-  return typeof value === 'string' && value.length > 0 && value.length < 512 && OBJECT_KEY.test(value)
+  return (
+    typeof value === 'string' && value.length > 0 && value.length < 512 && OBJECT_KEY.test(value)
+  )
 }
 
 export function stableApiKey(method, urlString) {
@@ -57,13 +59,16 @@ export function mockRuntimePath(siteId, key) {
 
 export function bodyLooksLikeSecrets(body) {
   if (body == null) return false
-  const text = typeof body === 'string' ? body : (() => {
-    try {
-      return JSON.stringify(body)
-    } catch {
-      return String(body)
-    }
-  })()
+  const text =
+    typeof body === 'string'
+      ? body
+      : (() => {
+          try {
+            return JSON.stringify(body)
+          } catch {
+            return String(body)
+          }
+        })()
   if (!text) return false
   return SECRET_FIELD.test(text) || JWT.test(text) || PEM.test(text)
 }
@@ -138,7 +143,9 @@ export function classifyApiResponse(input = {}) {
   }
   const status = Number(input.status || 0)
   if (status < 200 || status >= 400) return { accept: false, reason: 'http-error' }
-  const size = Number(input.bodySize ?? (typeof input.body === 'string' ? Buffer.byteLength(input.body) : 0))
+  const size = Number(
+    input.bodySize ?? (typeof input.body === 'string' ? Buffer.byteLength(input.body) : 0),
+  )
   if (size > MAX_BODY_BYTES) return { accept: false, reason: 'too-large' }
   if (bodyLooksLikeSecrets(input.body)) return { accept: false, reason: 'possible-secrets' }
   const key = stableApiKey(method, parsed.toString())
@@ -222,7 +229,8 @@ export function readApiMocksDecision(manifest) {
   const flag = manifest.apiMocks ?? manifest['api-mocks']
   if (flag === 'none') return { ok: true, reason: 'none' }
   if (flag === 'pending') return { ok: false, reason: 'pending' }
-  if (Array.isArray(manifest.items) && manifest.items.length > 0) return { ok: true, reason: 'captured' }
+  if (Array.isArray(manifest.items) && manifest.items.length > 0)
+    return { ok: true, reason: 'captured' }
   if (flag === 'captured' && (!manifest.items || manifest.items.length === 0)) {
     return { ok: false, reason: 'empty' }
   }

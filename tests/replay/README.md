@@ -18,13 +18,13 @@ node scripts/replay-sites.mjs --manifest tests/replay/sites.json --json
 矩阵按“站点能力类”组织，每类至少一个真实样本；声明了 `expect.hydration` 的站点
 会额外抓一次公开首页并核对 `detectHydration` 的分类（`required` / `static` / `partial`）：
 
-| 能力类 | 样本 | 矩阵期望 |
-| --- | --- | --- |
-| 纯 CSS 动画 | animate.style | `hydration: "static"`，discovery verified |
-| scroll reveal（IntersectionObserver） | ScrollReveal 官网、AOS demo（base path `/aos`） | `hydration: "static"`，`requiredPaths: ["/"]` |
-| GSAP 时间轴 | 本仓库已跑过的 GSAP 样本站 | discovery verified；动画状态另用 `capture-animation-states` 留证 |
-| 框架 hydration（Next/Nuxt/React） | 任一 Nuxt demo | `hydration: "required"` |
-| canvas/WebGL 重度 | 任一 WebGL demo | discovery 只验证路由；像素验收走 canvas-evidence 语义 |
+| 能力类                                | 样本                                            | 矩阵期望                                                         |
+| ------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+| 纯 CSS 动画                           | animate.style                                   | `hydration: "static"`，discovery verified                        |
+| scroll reveal（IntersectionObserver） | ScrollReveal 官网、AOS demo（base path `/aos`） | `hydration: "static"`，`requiredPaths: ["/"]`                    |
+| GSAP 时间轴                           | 本仓库已跑过的 GSAP 样本站                      | discovery verified；动画状态另用 `capture-animation-states` 留证 |
+| 框架 hydration（Next/Nuxt/React）     | 任一 Nuxt demo                                  | `hydration: "required"`                                          |
+| canvas/WebGL 重度                     | 任一 WebGL demo                                 | discovery 只验证路由；像素验收走 canvas-evidence 语义            |
 
 约定：
 

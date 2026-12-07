@@ -73,7 +73,12 @@ const result = await withBrowser(async (browser) => {
   const page = await newPage(browser, profile.viewports?.[0] ?? { width: 1440, height: 900 })
   const captures = []
   for (const route of routes) {
-    const url = routeUrl(target, route.path, profile.targetBasePath ?? '', profile.trailingSlash ?? 'preserve')
+    const url = routeUrl(
+      target,
+      route.path,
+      profile.targetBasePath ?? '',
+      profile.trailingSlash ?? 'preserve',
+    )
     await page.goto(url, { waitUntil: 'load', timeout: 30000 })
     const inventory = await captureAnimations(page)
     captures.push({ route: route.name, path: route.path, targetUrl: url, ...inventory })

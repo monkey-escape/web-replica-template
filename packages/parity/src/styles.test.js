@@ -1,18 +1,32 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { diffComputedStyles, diffStyleProbes, normalizeStylesFixture, styleSectionResults } from './styles.js'
+import {
+  diffComputedStyles,
+  diffStyleProbes,
+  normalizeStylesFixture,
+  styleSectionResults,
+} from './styles.js'
 
 test('computed style diffs name the section and property', () => {
   const failures = diffComputedStyles(
     { hero: { color: 'rgb(0, 0, 0)', 'font-size': '16px' } },
-    { hero: { color: 'rgb(18, 41, 77)', 'font-size': '16px' }, footer: { color: 'rgb(255, 255, 255)' } },
+    {
+      hero: { color: 'rgb(18, 41, 77)', 'font-size': '16px' },
+      footer: { color: 'rgb(255, 255, 255)' },
+    },
   )
   assert.equal(
     failures.some((item) => item.section === 'hero' && item.item.includes('color')),
     true,
   )
-  assert.equal(failures.some((item) => item.section === 'footer' && item.kind === 'missing'), true)
-  assert.equal(failures.some((item) => item.item.includes('font-size')), false)
+  assert.equal(
+    failures.some((item) => item.section === 'footer' && item.kind === 'missing'),
+    true,
+  )
+  assert.equal(
+    failures.some((item) => item.item.includes('font-size')),
+    false,
+  )
 })
 
 test('style section results blame the failing element', () => {
@@ -25,7 +39,10 @@ test('style section results blame the failing element', () => {
   assert.equal(hero.pass, false)
   assert.equal(hero.reason, 'style-mismatch')
   assert.equal(footer.pass, true)
-  assert.equal(normalizeStylesFixture({ hero: { color: 'rgb(1, 2, 3)' } }).styleMap.hero.color, 'rgb(1, 2, 3)')
+  assert.equal(
+    normalizeStylesFixture({ hero: { color: 'rgb(1, 2, 3)' } }).styleMap.hero.color,
+    'rgb(1, 2, 3)',
+  )
 })
 
 test('child style probes are normalized and blamed separately from the container', () => {
@@ -49,12 +66,24 @@ test('child style probes are normalized and blamed separately from the container
       fixture.probeMap,
     ),
   ]
-  assert.equal(failures.some((item) => item.item.includes('hero font-size')), false)
   assert.equal(
-    failures.some((item) => item.section === 'hero' && item.probe === 'heading' && item.item.includes('font-size')),
+    failures.some((item) => item.item.includes('hero font-size')),
+    false,
+  )
+  assert.equal(
+    failures.some(
+      (item) =>
+        item.section === 'hero' && item.probe === 'heading' && item.item.includes('font-size'),
+    ),
     true,
   )
-  const sections = styleSectionResults({ hero: { 'font-size': '16px' } }, fixture.styleMap, failures, { hero: { heading: {} } }, fixture.probeMap)
+  const sections = styleSectionResults(
+    { hero: { 'font-size': '16px' } },
+    fixture.styleMap,
+    failures,
+    { hero: { heading: {} } },
+    fixture.probeMap,
+  )
   assert.equal(sections.find((item) => item.id === 'hero').pass, false)
   assert.equal(sections.find((item) => item.id === 'hero').reason, 'style-mismatch')
 })
