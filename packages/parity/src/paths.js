@@ -1,8 +1,18 @@
+import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // packages/parity/src -> 仓库根
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+// 实现仓库会把 apps/web 换成目标站点，模板示例 fixture 不再可构建。
+// 依赖示例站点的自检在这种情况下应跳过，避免把“示例被替换”误报成站点档案错误。
+export function hasTemplateExampleApp(root = repoRoot) {
+  return (
+    existsSync(resolve(root, 'apps/web/partials/header.html')) &&
+    existsSync(resolve(root, 'apps/web/about/index.html'))
+  )
+}
 
 export function assertSiteId(siteId) {
   if (typeof siteId !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(siteId))
