@@ -112,8 +112,46 @@ export async function navigateWithFallback(page, url, { timeout = 15000 } = {}) 
       .catch(() => null)
     await page.waitForLoadState('load', { timeout: LOAD_FALLBACK_TIMEOUT_MS }).catch(() => {})
     await waitForImages(page, LOAD_FALLBACK_TIMEOUT_MS)
+    // load 事件不保证 CSS 背景图已解码：重资源站点上整页截图可能拍到
+    // 半解码的背景（chimoph 的 11.5MB PNG 实测）。预热解码后再交给截图。
+    await warmBackgroundImages(page, LOAD_FALLBACK_TIMEOUT_MS)
     return response
   }
+}
+
+/**
+ * 预热解码 CSS 背景图：对计算样式里出现的 url() 用 Image#decode() 触发解码，
+ * 让后续整页截图拿到完整背景。best-effort：单图 3 秒、总预算封顶。
+ */
+export async function warmBackgroundImages(page, timeout = 30000) {
+  await page
+    .evaluate(async (budget) => {
+      const deadline = Date.now() + budget
+      const urls = new Set()
+      for (const element of document.querySelectorAll('*')) {
+        const background = getComputedStyle(element).backgroundImage
+        if (!background || background === 'none') continue
+        for (const match of background.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+          urls.add(match[1])
+        }
+      }
+      await Promise.all(
+        [...urls].map(async (url) => {
+          if (Date.now() > deadline) return
+          try {
+            const image = new Image()
+            image.src = url
+            await Promise.race([
+              image.decode(),
+              new Promise((resolve) => setTimeout(resolve, 3000)),
+            ])
+          } catch {
+            // 404 或不可解码的背景保持原样，交给像素残差暴露。
+          }
+        }),
+      )
+    }, timeout)
+    .catch(() => {})
 }
 
 /**
