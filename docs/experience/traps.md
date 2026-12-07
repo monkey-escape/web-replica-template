@@ -24,6 +24,7 @@ cause:
 avoid:
 first_seen: YYYY-MM-DD
 source_lesson: docs/experience/lessons/YYYY-MM-DD-<slug>.md
+regression_tests: path/to/test.js (或 manual: 原因)
 ```
 
 真实条目只追加在文末的 Active traps 下面。上面的格式示例不会被门禁当成一条 active 陷阱。
@@ -48,7 +49,7 @@ status: active
 surfaces: [screenshot, animation, parity]
 symptom: 本地页面看起来一样，但参考图比较出现按钮变灰、文字整体偏移 1–5px、或 reveal 区块零星像素差；本地秒开时更明显。
 cause: 参考图在按钮颜色过渡或 IntersectionObserver reveal 结束前拍摄；本地加载比目标快，截图落在不同动画相位。
-avoid: 拉高视口后 await 图片 complete+decode，再等至少 1s；对 reveal 类固定终态；首屏背景色移除 transition，或重拍参考图前先修正抓图辅助。
+avoid: 目标与克隆截图/测量都冻结 CSS 动画、过渡和可暂停的脚本动画；拉高视口后 await 图片 complete+decode；不要靠加载时间或动画相位碰运气。
 first_seen: 2026-11-22
 source_lesson: docs/experience/lessons/2026-11-22-next-image-format-and-settled-captures.md
 
@@ -114,3 +115,103 @@ cause: sections.json 的 targetSelector 被优先用在克隆 DOM 上；超长 s
 avoid: 目标选择器和克隆选择器必须分开；不要用目标站选择器直接查询克隆页。
 first_seen: 2026-11-22
 source_lesson: docs/experience/lessons/2026-11-22-next-image-format-and-settled-captures.md
+
+id: trap-0010
+status: active
+surfaces: [interactive, oracle, accessibility]
+symptom: 第一次点击后面板可见，Oracle 判打开通过；第二次点击不能收起，或面板与 aria-expanded 状态不同步。
+cause: 只验收打开态；实现把可见性切换和 aria-expanded 分开更新，或点击处理固定为打开。
+avoid: 披露控件验收完整往返：初始关闭；第一次点击面板可见且 aria-expanded=true；第二次点击同一控制器面板隐藏或移除且 aria-expanded=false；面板和 ARIA 在同一轮采样；保留打开态证据。
+first_seen: 2026-11-27
+source_lesson: docs/experience/lessons/2026-11-27-disclosure-roundtrip-and-aria.md
+regression_tests: packages/parity/src/semantics-e2e.test.js, packages/parity/src/semantics.test.js
+
+id: trap-0011
+status: active
+surfaces: [css, trace, evidence, budget]
+symptom: CSS trace 反复扩大范围、全站扫 CDP，预算耗尽仍没有可执行修复；或把候选规则当成唯一胜者。
+cause: 没有停止条件，先 trace 再定位 section/property，把 CDP 候选当 Oracle。
+avoid: 先读盒模型和计算值；指名 section/probe、属性、视口或 state 后只追一次；找到明确编辑就停止并重跑 Oracle；候选规则不等于胜者；预算耗尽保留残差。
+first_seen: 2026-11-27
+source_lesson: docs/experience/lessons/2026-11-27-css-trace-stop-and-budget.md
+regression_tests: packages/parity/src/css-trace.test.js, packages/parity/src/css-trace-cli.test.js
+
+id: trap-0012
+status: active
+surfaces: [evidence, manifest, artifacts, parity]
+symptom: 旧报告或截图被当成新运行；报告 complete=true 但 profile/fixtures 已变；清理 temp 时误删证据。
+cause: 证据没有 run manifest 和输入/输出哈希；清理按整个 temp 删除。
+avoid: 运行写 temp/runs/<run-id>/manifest.json；读取前校验 runId、输入/输出 SHA-256 和 dirty；无 manifest 或哈希不匹配的证据不进入新结论；清理只删缓存，保留 evidence/log。
+first_seen: 2026-11-27
+source_lesson: docs/experience/lessons/2026-11-27-evidence-manifest-and-stale-artifacts.md
+regression_tests: packages/parity/src/artifacts.test.js, scripts/audit-artifacts.mjs --self-test, scripts/run-manifest.mjs --self-test
+
+id: trap-0013
+status: active
+surfaces: [structure, visual, parity]
+symptom: 页面结构和 CSS 看起来一致，但桌面和手机整页截图都比目标少或多出固定的十几像素。
+cause: 克隆入口缺少 <!doctype html>，浏览器进入 quirks mode；outerHTML 复制不会带上 doctype。
+avoid: 入口第一行保留 doctype；不要直接拿 outerHTML 当完整 HTML 文档；修后重跑 Oracle，不改参考图或阈值。
+first_seen: 2026-11-27
+source_lesson: docs/experience/lessons/2026-11-27-doctype-and-size-mismatch.md
+regression_tests: manual: 真实浏览器整页高度比较
+
+id: trap-0014
+status: active
+surfaces: [animation, screenshot, parity]
+symptom: 同一页反复截图只有固定角落的几十到几百像素差异，重试同一 next 最终 stuck。
+cause: 浮动按钮、shine、轮播或 reveal 动画在目标参考和克隆截图时处于不同时间相位。
+avoid: 目标与克隆在同一固定时间点暂停动画；优先 animation-play-state:paused + currentTime=0，过渡关闭；不要用 animation:none 丢掉初始/填充状态，也不要靠重试碰相位。
+first_seen: 2026-11-27
+source_lesson: docs/experience/lessons/2026-11-27-animation-freeze-and-replicate.md
+regression_tests: manual: 目标与克隆同时间点截图比较
+
+id: trap-0015
+status: active
+surfaces: [screenshot, viewport, parity]
+symptom: 整页截图后 strict 像素残差巨大且位置固定；被指认的元素在克隆里"缺失"，但 measure 状态快照显示两侧 opacity/visibility 一致。
+cause: screenshotFullPage 拉高视口到整页高度再截图；100vh/min-height:100vh 的页面布局随视口高度变化，截图拍到的是变异后的页面。
+avoid: 整页截图只用 fullPage:true（captureBeyondViewport），不改视口尺寸；滚动条由 preparePage 的 CSS 隐藏来兜住宽度。
+first_seen: 2026-11-27
+source_lesson: docs/experience/lessons/2026-11-27-aos-vh-screenshot-and-double-highlight.md
+regression_tests: manual: 100vh 页面（aos-demo 样本）整页截图前后 scrollHeight 必须一致
+
+id: trap-0016
+status: active
+surfaces: [html, highlight, parity]
+symptom: 克隆与目标 DOM 逐字节一致，但个别代码块文本区域有几十到几百像素的固定色差；跨轮次完全相同。
+cause: 目标页捕获的 DOM 已含 highlight.js 高亮完成态；克隆保留 initHighlightingOnLoad() 对已高亮标记二次处理，生成双层嵌套 span 与错位颜色类。
+avoid: 克隆入口不要重放运行时一次性变换（高亮、markdown 渲染等）；捕获产物已是终态时删掉对应的 init 调用，或先还原再执行。
+first_seen: 2026-11-27
+source_lesson: docs/experience/lessons/2026-11-27-aos-vh-screenshot-and-double-highlight.md
+regression_tests: manual: 含 hljs 的捕获产物克隆后比较 pre>code 的 innerHTML 不得出现双层 hljs-* 嵌套
+
+id: trap-0017
+status: active
+surfaces: [measure, visual, sections, fixed-header]
+symptom: fixed/sticky 组件（顶栏、浮动按钮）的区块评分与 diff 图对不上；评分很低但该区域几乎没有红色像素，或分数忽高忽低随滚动状态变化。
+cause: 区块测量用 rect + scrollY 换算文档坐标；fixed 元素的 rect 相对视口，滚动后坐标被加上 scrollY，评分裁剪到错误区域。整页截图里固定元素渲染在页面顶部。
+avoid: 测量区块框时对 position:fixed 元素不加滚动偏移；滚动后 fixed 不进入 captureBeyondViewport 整页截图（滚动状态该区块无像素可评，目标/克隆一致）。sticky 元素保留 rect + scrollY：截图把它渲染在当前卡住位置，与公式一致（已由 section-boxes-e2e.test.js 钉住）。
+first_seen: 2026-11-28
+source_lesson: docs/experience/lessons/2026-11-28-scrollreveal-fixed-boxes-live-counter-and-raw-first.md
+regression_tests: manual: fixed 顶栏页面在 revealed 状态下 section 评分与 diff 红色像素分布一致
+
+id: trap-0018
+status: active
+surfaces: [animation, live-data, api-mocks, parity]
+symptom: 同一处文本区域在多轮比较里残差几十到几百像素且数值每轮变化；放大看是第三方计数（GitHub star、下载量）或实时数据。
+cause: 页面运行时请求第三方/自有公开接口获取实时数字，并用定时器动画到目标值；基线只固定了捕获瞬间的值，克隆直连接口则每轮值都不同，状态等待不足则停在动画中间。
+avoid: 分析阶段被动捕获公开接口（capture-api）并改写为 /api/mock；mock 值钉到基线捕获时的稳定值并在 manifest 记录 provenance；状态 wait 覆盖动画时长（4s 动画至少 4.5s），改 wait 后重采目标 fixture 保持采样时点一致。
+first_seen: 2026-11-28
+source_lesson: docs/experience/lessons/2026-11-28-scrollreveal-fixed-boxes-live-counter-and-raw-first.md
+regression_tests: manual: 含实时计数的页面 clone-loop 两态零残差且 mock manifest 带 capturedValue/replayValue
+
+id: trap-0019
+status: active
+surfaces: [capture-html, clone-start, animation, hydration]
+symptom: 克隆与目标的结构/状态快照对不齐（元素 className、inline style 或代码高亮与目标 fixture 不同），但页面视觉看起来接近；状态比较报 animation-element-missing 或固定色差。
+cause: 用渲染后的 DOM（page.content）当克隆起点，里面烙着一次性变换的终态：SR 的 data-sr-id/inline 样式/hljs 高亮/第三方注入 iframe。克隆再次运行同一运行时脚本时生命周期起点与真站不同，产生二次变换或状态分歧。
+avoid: JS 生命周期站（滚动动画、代码高亮、框架 hydration）用原始 HTTP HTML + 资源本地化作为克隆起点，让站点脚本在克隆上首跑；渲染 DOM 只适合静态页面。第三方运行时注入的节点（stripe iframe）从入口清除。
+first_seen: 2026-11-28
+source_lesson: docs/experience/lessons/2026-11-28-scrollreveal-fixed-boxes-live-counter-and-raw-first.md
+regression_tests: manual: 生命周期站的克隆入口 0 个 data-sr-id/hljs 终态标记，load-hidden 等前置类完整
