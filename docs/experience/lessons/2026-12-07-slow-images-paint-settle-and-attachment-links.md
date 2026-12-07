@@ -56,8 +56,7 @@ cause: 首页链接里的附件（PDF/Office/压缩包）被当作页面文档�
 avoid: 在发现器的统一注册点（ensureRoute）拒绝资源/附件扩展名；浏览器 DOM 链接来源也要经过同一过滤，不能只在 HTML 链接提取处挡。
 first_seen: 2026-12-07
 source_lesson: docs/experience/lessons/2026-12-07-slow-images-paint-settle-and-attachment-links.md
-regression_tests: packages/parity/src/route-sources.test.js（附件链接过滤）；
-  manual: 含 PDF 链接的站点发现应为 verified 且附件不出现在路由清单
+regression_tests: packages/parity/src/route-sources.test.js, manual: 含 PDF 链接的站点发现应为 verified 且附件不出现在路由清单
 ```
 
 ## 可以删掉的临时代码
