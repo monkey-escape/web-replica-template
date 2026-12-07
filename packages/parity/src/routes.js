@@ -21,6 +21,7 @@ import {
   extractHtmlLinks,
   extractScriptUrls,
   nextBuildId,
+  ASSET_EXTENSION,
 } from './route-sources.js'
 import { isGzipBuffer, parseRobots, parseSitemap, robotsRuleFor } from './sitemaps.js'
 
@@ -662,6 +663,9 @@ export async function discoverRouteInventory({
       addExternalExclusion(url.toString(), 'non-http', source)
       return null
     }
+    // 附件/资源不是页面：不注册为路由，也不进浏览器轮（对附件 goto 会触发
+    // 下载并报错，拖垮视口置信度）。HTTP 与浏览器 DOM 两种来源统一在这里挡。
+    if (ASSET_EXTENSION.test(url.pathname)) return null
     if (url.origin !== targetOrigin) {
       addExternalExclusion(url.toString(), 'external-origin', source)
       return null

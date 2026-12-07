@@ -156,7 +156,7 @@ export function nextBuildId(html) {
   )
 }
 
-const ASSET_EXTENSION =
+export const ASSET_EXTENSION =
   /\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|docx?|xlsx?|pptx?|json|xml|txt)$/i
 const INTERNAL_PAGES = new Set(['/_app', '/_document', '/_error'])
 
