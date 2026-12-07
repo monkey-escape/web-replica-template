@@ -113,67 +113,28 @@ export async function navigateWithFallback(page, url, { timeout = 15000 } = {}) 
     await page.waitForLoadState('load', { timeout: LOAD_FALLBACK_TIMEOUT_MS }).catch(() => {})
     await waitForImages(page, LOAD_FALLBACK_TIMEOUT_MS)
     // load 事件不保证 CSS 背景图已解码：重资源站点上整页截图可能拍到
-    // 半解码的背景（chimoph 的 11.5MB PNG 实测）。预热解码后再交给截图。
-    await warmBackgroundImages(page, LOAD_FALLBACK_TIMEOUT_MS)
+    // 半解码的背景（chimoph 的 11.5MB PNG 实测）。等绘制稳定再交给截图。
+    await waitForPaintSettle(page)
     return response
   }
 }
 
 /**
- * 预热解码 CSS 背景图：对计算样式里出现的 url() 用 Image#decode() 触发解码，
- * 让后续整页截图拿到完整背景。best-effort：单图 3 秒、总预算封顶。
+ * 等页面可绘制稳定：load 事件只保证资源下载完成，不保证大图解码/合成完成。
+ * chimoph 实测 11.5MB 背景图在 load 后 3 秒内仍有未绘制区域。这里用双 rAF
+ * 让出一帧再 fixed settle，给解码器与合成器时间；不发起新请求，避免与
+ * 页面自身缓存竞争。
  */
-export async function warmBackgroundImages(page, timeout = 30000) {
+export async function waitForPaintSettle(page, { settleMs = 2000 } = {}) {
   await page
-    .evaluate(async (budget) => {
-      const deadline = Date.now() + budget
-      const urls = new Set()
-      for (const element of document.querySelectorAll('*')) {
-        const background = getComputedStyle(element).backgroundImage
-        if (!background || background === 'none') continue
-        for (const match of background.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
-          urls.add(match[1])
-        }
-      }
-      await Promise.all(
-        [...urls].map(async (url) => {
-          if (Date.now() > deadline) return
-          try {
-            const image = new Image()
-            image.src = url
-            await Promise.race([
-              image.decode(),
-              new Promise((resolve) => setTimeout(resolve, 3000)),
-            ])
-          } catch {
-            // 404 或不可解码的背景保持原样，交给像素残差暴露。
-          }
+    .evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve))
         }),
-      )
-    }, timeout)
+    )
     .catch(() => {})
-}
-
-/**
- * 等非 lazy 图片 complete 并 decode。best-effort：超预算返回，不抛错。
- * lazy 图片不阻塞等待——它们通常要滚动后才开始加载。
- */
-export async function waitForImages(page, timeout = 30000) {
-  await page
-    .evaluate(async (budget) => {
-      const deadline = Date.now() + budget
-      const pending = () =>
-        [...document.images].filter((image) => image.loading !== 'lazy' && image.complete === false)
-      while (pending().length > 0 && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 200))
-      }
-      await Promise.all(
-        [...document.images]
-          .filter((image) => image.complete && image.naturalWidth > 0 && image.decode)
-          .map((image) => image.decode().catch(() => {})),
-      )
-    }, timeout)
-    .catch(() => {})
+  if (settleMs > 0) await page.waitForTimeout(settleMs)
 }
 
 export async function preparePage(page, url, { reveal = false } = {}) {
