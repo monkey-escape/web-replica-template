@@ -69,3 +69,30 @@ test('optional targetBaseUrl must be a credential-free http(s) origin', () => {
   assert.throws(() => loadProfile('demo', root), /credentials/)
   rmSync(root, { recursive: true, force: true })
 })
+
+test('base paths are normalized and reject URLs or queries', () => {
+  const root = mkdtempSync(join(tmpdir(), 'profile-base-'))
+  const dir = join(root, 'tests/parity/profiles')
+  mkdirSync(dir, { recursive: true })
+  const base = {
+    siteId: 'demo',
+    baseUrl: 'http://127.0.0.1:5174',
+    viewports: [
+      { name: 'desktop', width: 1440, height: 900 },
+      { name: 'mobile', width: 390, height: 844 },
+    ],
+    routes: [{ name: 'home', path: '/', mode: 'strict' }],
+  }
+  writeFileSync(
+    join(dir, 'demo.json'),
+    JSON.stringify({ ...base, targetBasePath: '/aos/', cloneBasePath: '/preview/' }),
+  )
+  const profile = loadProfile('demo', root)
+  assert.equal(profile.targetBasePath, '/aos')
+  assert.equal(profile.cloneBasePath, '/preview')
+  writeFileSync(join(dir, 'demo.json'), JSON.stringify({ ...base, targetBasePath: 'aos' }))
+  assert.throws(() => loadProfile('demo', root), /start with/)
+  writeFileSync(join(dir, 'demo.json'), JSON.stringify({ ...base, cloneBasePath: '/x?y=1' }))
+  assert.throws(() => loadProfile('demo', root), /path prefix/)
+  rmSync(root, { recursive: true, force: true })
+})

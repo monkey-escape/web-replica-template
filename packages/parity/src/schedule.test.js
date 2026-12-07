@@ -7,6 +7,7 @@ import {
   compactBrief,
   FUSE_LIMIT,
   nextIdentity,
+  residualKey,
   sectionsFromStructureFailures,
   stageForFailure,
   STAGES,
@@ -191,4 +192,93 @@ test('parseSharedComponentIds is the input to component-stage classification', (
     'promo-bar',
     'site-header',
   ])
+})
+
+test('residual keys and next identity separate animation states', () => {
+  const initial = { stage: 'visual', route: 'home', viewport: 'desktop', section: 'hero', reason: 'pixel-diff' }
+  const revealed = { ...initial, state: 'revealed' }
+  assert.notEqual(residualKey(initial), residualKey(revealed))
+  assert.notEqual(residualKey(initial), residualKey({ ...initial, section: 'nav' }))
+  const next = { stage: 'visual', route: 'home', viewport: 'desktop', state: 'revealed', section: 'hero', reason: 'pixel-diff' }
+  assert.equal(nextIdentity(next), 'visual|home|desktop|revealed|hero|pixel-diff')
+  assert.equal(nextIdentity({ ...next, state: undefined }), 'visual|home|desktop||hero|pixel-diff')
+})
+
+test('resolving one animation state does not mask the other state of the same section', () => {
+  const previous = {
+    status: STATUS.failed,
+    memory: {
+      resolved: [],
+      open: [
+        { stage: 'visual', route: 'home', viewport: 'desktop', state: 'initial', section: 'hero', reason: 'pixel-diff' },
+        { stage: 'visual', route: 'home', viewport: 'desktop', state: 'revealed', section: 'hero', reason: 'pixel-diff' },
+      ],
+      regressions: [],
+      repeatCount: 1,
+      stuck: false,
+      nextIdentity: 'visual|home|desktop|initial|hero|pixel-diff',
+    },
+    next: { stage: 'visual', route: 'home', viewport: 'desktop', state: 'initial', section: 'hero', reason: 'pixel-diff' },
+  }
+  const report = buildOracleReport({
+    siteId: 'demo',
+    measure: { phase: 'measure', complete: true, results: [] },
+    visual: {
+      phase: 'visual',
+      complete: true,
+      results: [
+        {
+          route: 'home',
+          viewport: 'desktop',
+          mode: 'strict',
+          path: '/',
+          pass: false,
+          state: 'revealed',
+          failures: [{ kind: 'pixel-diff', key: 'visual', item: '9 pixels' }],
+          sections: [{ id: 'hero', pass: false, score: 0.4, reason: 'pixel-diff' }],
+        },
+      ],
+    },
+    maintain: { pass: true, failures: [] },
+    previous,
+  })
+  // initial 状态已修复，不该被 revealed 的同 section 残差顶掉。
+  assert.equal(report.memory.regressions.length, 0)
+  assert.equal(report.next.state, 'revealed')
+  assert.equal(
+    report.nextIdentity ?? report.memory.nextIdentity,
+    'visual|home|desktop|revealed|hero|pixel-diff',
+  )
+})
+
+test('canvas-evidence sections stay evidence-only for the oracle', () => {
+  const visual = {
+    phase: 'visual',
+    complete: true,
+    results: [
+      {
+        route: 'home',
+        viewport: 'desktop',
+        mode: 'strict',
+        path: '/',
+        pass: true,
+        failures: [],
+        sections: [
+          { id: 'stage', pass: null, evidenceOnly: true, canvas: { count: 1 }, score: 0.42, reason: 'canvas-evidence', mismatched: 9000 },
+          { id: 'hero', pass: true, score: 1, reason: 'match' },
+        ],
+      },
+    ],
+  }
+  const report = buildOracleReport({
+    siteId: 'demo',
+    measure: { phase: 'measure', complete: true, results: [] },
+    visual,
+    maintain: { pass: true, failures: [] },
+  })
+  assert.equal(report.status, STATUS.ready_for_review)
+  assert.equal(report.residuals.length, 0)
+  assert.equal(report.next, null)
+  // 证据保留在结果里，审查时看得到 42% 的 canvas 残差。
+  assert.equal(report.passed.length, 1)
 })

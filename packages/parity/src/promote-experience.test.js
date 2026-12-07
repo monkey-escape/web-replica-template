@@ -12,6 +12,7 @@ import {
   promotionReadiness,
   redactPath,
   sanitizeLesson,
+  validateExperience,
 } from './promote-experience.js'
 
 function writeImpl(files) {
@@ -162,4 +163,47 @@ test('a PR requires upstream to be the public template, not origin', () => {
   ])
   assert.equal(good.ok, true)
   assert.equal(good.pushRemote, 'upstream')
+})
+
+
+test('experience validation checks trap ids, source lessons, and regression paths', () => {
+  const root = writeImpl({
+    'packages/parity/src/demo.test.js': 'export {}\n',
+    'docs/experience/lessons/2026-11-27-demo.md':
+      '# Demo\n\n- regression_tests: packages/parity/src/demo.test.js\n',
+    'docs/experience/traps.md': `# Traps
+
+## Active traps
+
+id: trap-0100
+status: active
+source_lesson: docs/experience/lessons/2026-11-27-demo.md
+regression_tests: packages/parity/src/demo.test.js
+`,
+  })
+  const valid = validateExperience(root)
+  assert.equal(valid.ok, true)
+  assert.deepEqual(valid.traps, ['trap-0100'])
+
+  writeFileSync(
+    join(root, 'docs/experience/traps.md'),
+    `# Traps
+
+## Active traps
+
+id: trap-0100
+status: active
+source_lesson: docs/experience/lessons/missing.md
+regression_tests: packages/parity/src/missing.test.js
+
+id: trap-0100
+status: active
+source_lesson: docs/experience/lessons/2026-11-27-demo.md
+`,
+  )
+  const invalid = validateExperience(root)
+  assert.equal(invalid.ok, false)
+  assert.match(invalid.errors.join('\n'), /duplicate trap id/)
+  assert.match(invalid.errors.join('\n'), /source_lesson missing/)
+  assert.match(invalid.errors.join('\n'), /regression test missing/)
 })

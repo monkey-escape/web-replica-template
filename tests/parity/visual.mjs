@@ -8,12 +8,21 @@ const args = parseArgs(process.argv.slice(2))
 
 if (args.help || args.site === true || !args.site) {
   console.log(`Usage: node tests/parity/visual.mjs --site <site-id> [--out <file>]
-       node tests/parity/visual.mjs --site <site-id> --capture-reference [--allow-strict-capture]
+       node tests/parity/visual.mjs --site <site-id> --capture-reference [--target <origin> | --clone-source] [--allow-strict-capture]
 
 Compares full-page screenshots with the reference PNGs in the site baseline folder.
+Normal comparison opens profile.baseUrl and records it as the local actual source.
 --capture-reference is an analysis step. It writes references and still exits 1.
-The fix loop must not use it to make a strict route look done.`)
+It defaults to profile.targetBaseUrl (or --target) and refuses to fall back to the
+implementation when no target is configured. --clone-source explicitly captures the
+local example as a clone-source reference. The fix loop must not use either option
+to make a strict route look done.`)
   process.exit(args.help ? 0 : 1)
+}
+
+if (args.target !== undefined && typeof args.target !== 'string') {
+  console.error('visual: --target needs an http(s) origin value.')
+  process.exit(1)
 }
 
 const siteId = args.site
@@ -27,6 +36,8 @@ try {
   result = await compareSite(siteId, {
     captureReference: args['capture-reference'] === true,
     allowStrictCapture: args['allow-strict-capture'] === true,
+    target: typeof args.target === 'string' ? args.target : undefined,
+    cloneSource: args['clone-source'] === true,
   })
 } catch (error) {
   result = {

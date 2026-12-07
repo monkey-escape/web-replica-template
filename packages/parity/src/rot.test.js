@@ -23,7 +23,7 @@ test('rot scan keeps marked files and temp output, and ignores ordinary source',
   assert.deepEqual(found, [
     'apps/web/src/marked.ts',
     'apps/web/src/old.obsolete.ts',
-    'temp/clone-loop/report.json',
+    'temp/clone-loop',
   ])
   rmSync(root, { recursive: true, force: true })
 })

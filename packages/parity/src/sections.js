@@ -162,22 +162,41 @@ export function scoreSection(actualImage, expectedImage, actualBox, expectedBox,
   }
 }
 
+// 注意：canvas 探测写在 page.evaluate 内部（见 readSectionBoxes），不能抽成
+// 外层函数复用——evaluate 回调会被序列化，闭包进不去。只数 canvas、记录尺寸，
+// 不调用 getContext：探测 WebGL 上下文有运行时副作用。
 export async function readSectionBoxes(page, sections) {
   return page.evaluate((items) => {
     return items.map((item) => {
       const element = document.querySelector(item.selector)
       if (!element) return { id: item.id, selector: item.selector, box: null, missing: true }
       const rect = element.getBoundingClientRect()
+      const canvases = [...element.querySelectorAll('canvas')]
+      // fixed/sticky 元素的 rect 是相对视口的；滚动后加 scrollY 会把它们
+      // 算到页面底部（crown 实测 y=0 → 4451）。整页截图（captureBeyondViewport）
+      // 里固定元素渲染在页面顶部，所以这里不加滚动偏移。
+      const pinned = getComputedStyle(element).position === 'fixed'
       return {
         id: item.id,
         selector: item.selector,
         box: {
-          x: rect.x + window.scrollX,
-          y: rect.y + window.scrollY,
+          x: pinned ? rect.x : rect.x + window.scrollX,
+          y: pinned ? rect.y : rect.y + window.scrollY,
           width: rect.width,
           height: rect.height,
         },
         missing: false,
+        ...(canvases.length > 0
+          ? {
+              canvas: {
+                count: canvases.length,
+                sizes: canvases.slice(0, 4).map((canvas) => ({
+                  width: canvas.width,
+                  height: canvas.height,
+                })),
+              },
+            }
+          : {}),
       }
     })
   }, sections)
@@ -192,12 +211,13 @@ export async function discoverSections(page) {
       if (!id || seen.has(id)) continue
       seen.add(id)
       const rect = element.getBoundingClientRect()
+      const pinned = getComputedStyle(element).position === 'fixed'
       items.push({
         id,
         selector: `[data-component="${id}"]`,
         box: {
-          x: rect.x + window.scrollX,
-          y: rect.y + window.scrollY,
+          x: pinned ? rect.x : rect.x + window.scrollX,
+          y: pinned ? rect.y : rect.y + window.scrollY,
           width: rect.width,
           height: rect.height,
         },

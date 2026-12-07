@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
 export const EXPERIENCE_LESSONS_DIR = 'docs/experience/lessons'
 export const EXPERIENCE_TRAPS_FILE = 'docs/experience/traps.md'
@@ -157,6 +157,66 @@ export function mergeTraps(templateMarkdown, implementationMarkdown) {
   const withoutPlaceholder = base.replace(/\n当前没有。\s*$/, '\n')
   const markdown = `${withoutPlaceholder}\n\n${incoming.map((block) => block.text.trimEnd()).join('\n\n')}\n`
   return { markdown, added: incoming.map((block) => block.id) }
+}
+
+function parseRegressionTests(text) {
+  const match = /^\s*(?:[-*]\s*)?regression_tests:\s*(.+)$/im.exec(text ?? '')
+  if (!match) return null
+  return match[1]
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function regressionFiles(value) {
+  if (!value) return []
+  const items = Array.isArray(value) ? value : String(value).split(',')
+  return items
+    .map((item) => item.trim())
+    .filter((item) => item && !item.startsWith('manual:'))
+    .map((item) => item.split(/\s+/)[0])
+}
+
+/**
+ * 校验经验库自身的可追溯性：trap id 唯一、source_lesson 存在、
+ * regression_tests 指向存在的文件。旧条目缺字段只给 warning。
+ */
+export function validateExperience(root) {
+  const errors = []
+  const warnings = []
+  const lessons = listLessonFiles(root)
+  for (const relative of lessons) {
+    const text = readFileSync(join(root, relative), 'utf8')
+    const value = parseRegressionTests(text)
+    if (!value) {
+      warnings.push(`${relative} has no regression_tests field`)
+      continue
+    }
+    for (const file of regressionFiles(value)) {
+      if (!existsSync(resolve(root, file))) errors.push(`${relative}: regression test missing: ${file}`)
+    }
+  }
+
+  const trapsFile = join(root, EXPERIENCE_TRAPS_FILE)
+  const markdown = existsSync(trapsFile) ? readFileSync(trapsFile, 'utf8') : ''
+  const blocks = extractActiveTrapBlocks(markdown)
+  const seen = new Set()
+  for (const block of blocks) {
+    if (seen.has(block.id)) errors.push(`duplicate trap id: ${block.id}`)
+    seen.add(block.id)
+    const source = /^source_lesson:\s*(\S+)\s*$/m.exec(block.text)?.[1]
+    if (!source) errors.push(`${block.id}: missing source_lesson`)
+    else if (!existsSync(resolve(root, source))) errors.push(`${block.id}: source_lesson missing: ${source}`)
+    const value = parseRegressionTests(block.text)
+    if (!value) {
+      warnings.push(`${block.id}: no regression_tests field`)
+      continue
+    }
+    for (const file of regressionFiles(value)) {
+      if (!existsSync(resolve(root, file))) errors.push(`${block.id}: regression test missing: ${file}`)
+    }
+  }
+  return { ok: errors.length === 0, errors, warnings, lessons, traps: blocks.map((item) => item.id) }
 }
 
 export function promotionReadiness(root, options = {}) {

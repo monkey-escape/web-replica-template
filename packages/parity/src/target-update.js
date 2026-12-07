@@ -128,6 +128,29 @@ function routeBase(name) {
   return String(name || '').replace(VIEWPORT_SUFFIX, '')
 }
 
+// 目标刷新和验收端 structureKeyFor 使用同一约定：route.structureKey ?? route.name。
+function structureBase(route) {
+  return route?.structureKey ?? route?.name
+}
+
+function structureKeyForRoute(route, viewportName) {
+  return `${structureBase(route)}.${viewportName}`
+}
+
+function routeNameMap(profile) {
+  const map = new Map()
+  for (const route of profile?.routes ?? []) {
+    if (typeof route?.name !== 'string') continue
+    map.set(structureBase(route), route.name)
+  }
+  return map
+}
+
+function routeNameForStructureKey(key, names) {
+  const base = routeBase(key)
+  return names.get(base) ?? base
+}
+
 function unique(items) {
   return [...new Set(items.filter(Boolean))].sort()
 }
@@ -202,7 +225,10 @@ export function loadFixtureSnapshot(dir) {
 
 function routesFromSnapshot(snapshot, profile) {
   const names = []
-  for (const key of Object.keys(snapshot.structure ?? {})) names.push(routeBase(key))
+  const routeNames = routeNameMap(profile)
+  for (const key of Object.keys(snapshot.structure ?? {})) {
+    names.push(routeNameForStructureKey(key, routeNames))
+  }
   for (const key of Object.keys(snapshot.sections ?? {})) names.push(routeBase(key))
   for (const key of Object.keys(snapshot.styles ?? {})) {
     const match = STYLE_NAME.exec(`${key}.json`)
@@ -217,10 +243,11 @@ function routesFromSnapshot(snapshot, profile) {
   return unique(names)
 }
 
-function componentRouteMap(structure) {
+function componentRouteMap(structure, profile) {
   const map = new Map()
+  const routeNames = routeNameMap(profile)
   for (const [key, entry] of Object.entries(structure ?? {})) {
-    const route = routeBase(key)
+    const route = routeNameForStructureKey(key, routeNames)
     for (const id of entry?.components ?? []) {
       if (!id) continue
       if (!map.has(id)) map.set(id, new Set())
@@ -237,7 +264,9 @@ function keySetDiff(current, staged) {
     added: unique([...stagedKeys].filter((key) => !currentKeys.has(key))),
     removed: unique([...currentKeys].filter((key) => !stagedKeys.has(key))),
     changed: unique(
-      [...currentKeys].filter((key) => stagedKeys.has(key) && stableString(current[key]) !== stableString(staged[key])),
+      [...currentKeys].filter(
+        (key) => stagedKeys.has(key) && stableString(current[key]) !== stableString(staged[key]),
+      ),
     ),
   }
 }
@@ -341,7 +370,10 @@ function baselineDetails(currentFile, stagedFile, currentHash, stagedHash) {
     return { hashChanged: Boolean(currentHash && stagedHash && currentHash !== stagedHash) }
   }
   try {
-    const result = comparePngFiles(currentFile, stagedFile, { pixelThreshold: 0.1, maxDiffRatio: 0 })
+    const result = comparePngFiles(currentFile, stagedFile, {
+      pixelThreshold: 0.1,
+      maxDiffRatio: 0,
+    })
     return {
       hashChanged: true,
       reason: result.reason,
@@ -356,11 +388,19 @@ function baselineDetails(currentFile, stagedFile, currentHash, stagedHash) {
 export function compareSnapshots(current, staged, options = {}) {
   const profile = options.profile ?? null
   const currentRoutes = routesFromSnapshot(current, profile)
-  const stagedNames = new Set(routesFromSnapshot(staged, null))
+  const stagedNames = new Set(routesFromSnapshot(staged, profile))
   const missing = new Set(staged.missingRoutes ?? [])
   const discovered = unique((staged.discoveredRoutes ?? []).map((item) => item.name ?? item))
-  const added = unique([...stagedNames].filter((name) => !currentRoutes.includes(name) || discovered.includes(name) && !currentRoutes.includes(name)))
-  const removed = unique(currentRoutes.filter((name) => missing.has(name) || !stagedNames.has(name)))
+  const added = unique(
+    [...stagedNames].filter(
+      (name) =>
+        !currentRoutes.includes(name) ||
+        (discovered.includes(name) && !currentRoutes.includes(name)),
+    ),
+  )
+  const removed = unique(
+    currentRoutes.filter((name) => missing.has(name) || !stagedNames.has(name)),
+  )
   const candidates = unique([...currentRoutes, ...stagedNames])
 
   const structureDiff = keySetDiff(current.structure, staged.structure)
@@ -385,7 +425,10 @@ export function compareSnapshots(current, staged, options = {}) {
   }
 
   const changedRoutes = new Set()
-  for (const key of [...structureDiff.changed, ...structureDiff.added]) changedRoutes.add(routeBase(key))
+  const routeNames = routeNameMap(profile)
+  for (const key of [...structureDiff.changed, ...structureDiff.added]) {
+    changedRoutes.add(routeNameForStructureKey(key, routeNames))
+  }
   for (const item of [...sectionDiff.changed, ...sectionDiff.added, ...sectionDiff.removed]) {
     changedRoutes.add(routeBase(item.split(':')[0]))
   }
@@ -400,8 +443,8 @@ export function compareSnapshots(current, staged, options = {}) {
   for (const name of added) changedRoutes.delete(name)
   for (const name of removed) changedRoutes.delete(name)
 
-  const currentShared = componentRouteMap(current.structure)
-  const stagedShared = componentRouteMap(staged.structure)
+  const currentShared = componentRouteMap(current.structure, profile)
+  const stagedShared = componentRouteMap(staged.structure, profile)
   const changedRepeatedBlocks = []
   for (const id of unique([...currentShared.keys(), ...stagedShared.keys()])) {
     const before = [...(currentShared.get(id) ?? [])].sort()
@@ -473,7 +516,11 @@ export function compareSnapshots(current, staged, options = {}) {
       added,
       removed,
       changed: unique([...changedRoutes]),
-      unchanged: unique(candidates.filter((name) => !added.includes(name) && !removed.includes(name) && !changedRoutes.has(name))),
+      unchanged: unique(
+        candidates.filter(
+          (name) => !added.includes(name) && !removed.includes(name) && !changedRoutes.has(name),
+        ),
+      ),
       discovered,
     },
     structure: structureDiff,
@@ -494,13 +541,17 @@ export function compareSnapshots(current, staged, options = {}) {
 }
 
 export function formatTargetUpdateReport(report) {
-  const list = (label, items) =>
-    `${label}: ${items?.length ? items.join(', ') : '(none)'}`
+  const list = (label, items) => `${label}: ${items?.length ? items.join(', ') : '(none)'}`
   const lines = [
     `# Target update report${report.siteId ? ` for ${report.siteId}` : ''}`,
     '',
     `status: ${report.status}`,
     `next: ${report.next}`,
+    '',
+    '## Target capture',
+    `complete: ${report.capture?.complete ?? 'not-recorded'}`,
+    `failures: ${report.capture?.failures?.length ? report.capture.failures.map((item) => `${item.route}@${item.viewport} ${item.kind}${item.status ? ` HTTP ${item.status}` : ''}`).join(', ') : '(none)'}`,
+    `missing evidence: ${report.capture?.evidence?.missing?.length ? report.capture.evidence.missing.map((item) => `${item.route}@${item.viewport}:${item.kind}`).join(', ') : '(none)'}`,
     '',
     '## Routes',
     list('added', report.routes.added),
@@ -590,17 +641,26 @@ function filesForChange(kind, item) {
   if (kind === 'structure') return ['structure.json']
   if (kind === 'sections') return ['sections.json']
   if (kind === 'styles') return [`styles/${item}.json`]
-  if (kind === 'api') return item === 'manifest' ? ['api/manifest.json'] : [`api/${item}.json`, 'api/manifest.json']
-  if (kind === 'assets') return item === 'manifest' ? ['assets/manifest.json'] : [`assets/${item}`, 'assets/manifest.json']
+  if (kind === 'api')
+    return item === 'manifest' ? ['api/manifest.json'] : [`api/${item}.json`, 'api/manifest.json']
+  if (kind === 'assets')
+    return item === 'manifest'
+      ? ['assets/manifest.json']
+      : [`assets/${item}`, 'assets/manifest.json']
   if (kind === 'baselines') return [`baselines/${item}`]
   return []
 }
 
 export function plannedAcceptCopies(report) {
   const files = new Set()
-  if (report.structure?.added?.length || report.structure?.changed?.length) files.add('structure.json')
+  if (report.structure?.added?.length || report.structure?.changed?.length)
+    files.add('structure.json')
   if (report.routes?.added?.length) files.add('structure.json')
-  if (report.sections?.added?.length || report.sections?.changed?.length || report.sections?.removed?.length)
+  if (
+    report.sections?.added?.length ||
+    report.sections?.changed?.length ||
+    report.sections?.removed?.length
+  )
     files.add('sections.json')
   for (const item of [...(report.styles?.added ?? []), ...(report.styles?.changed ?? [])]) {
     for (const file of filesForChange('styles', item)) files.add(file)
@@ -621,7 +681,6 @@ export function plannedAcceptCopies(report) {
   return [...files].sort()
 }
 
-
 export function mergeDocumentOnAccept(currentDoc, stagedDoc, removedNames = []) {
   const next = { ...(currentDoc ?? {}), ...(stagedDoc ?? {}) }
   for (const name of removedNames) {
@@ -633,6 +692,32 @@ export function mergeDocumentOnAccept(currentDoc, stagedDoc, removedNames = []) 
   return next
 }
 
+function writeAcceptedTargetSources(current, meta) {
+  if (!Array.isArray(meta?.sources) || meta.sources.length === 0) return []
+  const file = resolve(current, 'baselines', 'sources.json')
+  const existing = readJson(file, {}) ?? {}
+  const written = []
+  for (const source of meta.sources) {
+    if (!source?.image) continue
+    existing[source.image] = {
+      kind: 'target',
+      route: source.route,
+      viewport: source.viewport,
+      image: source.image,
+      baseUrl: source.baseUrl ?? meta.origin ?? null,
+      requestUrl: source.requestUrl ?? null,
+      finalUrl: source.finalUrl ?? null,
+      capturedAt: meta.capturedAt ?? new Date().toISOString(),
+    }
+    written.push(source.image)
+  }
+  if (written.length > 0) {
+    mkdirSync(dirname(file), { recursive: true })
+    writeJson(file, existing)
+  }
+  return written
+}
+
 export function acceptTargetUpdate(siteId, options = {}) {
   const root = options.root ?? repoRoot
   const paths = reportPaths(siteId, root)
@@ -642,10 +727,36 @@ export function acceptTargetUpdate(siteId, options = {}) {
     )
   }
   const report = options.report ?? readJson(paths.json)
-  if (!report || typeof report !== 'object') throw new Error(`Compare report ${paths.json} is not valid JSON.`)
+  if (!report || typeof report !== 'object')
+    throw new Error(`Compare report ${paths.json} is not valid JSON.`)
   const staging = options.stagingRoot ?? report.stagingRoot ?? stagingRoot(siteId, root)
   const current = options.fixturesRoot ?? report.currentRoot ?? fixturesRoot(siteId, root)
   if (!existsSync(staging)) throw new Error(`Staging directory missing: ${staging}`)
+  const meta = readCaptureMeta(staging)
+  if (meta?.evidence?.complete === false) {
+    const missing = (meta.evidence.missing ?? [])
+      .map((item) => `${item.route}@${item.viewport}:${item.kind}`)
+      .join(', ')
+    throw new Error(
+      `Refusing to accept incomplete target evidence${missing ? `: ${missing}` : '.'} Re-run the target capture so every required route and viewport has structure, styles, and a screenshot.`,
+    )
+  }
+  if (Array.isArray(meta?.failures) && meta.failures.length > 0) {
+    const failures = meta.failures
+      .map(
+        (item) =>
+          `${item.route}@${item.viewport} ${item.kind}${item.status ? ` HTTP ${item.status}` : ''}`,
+      )
+      .join(', ')
+    throw new Error(
+      `Refusing to accept incomplete target evidence: ${failures}. Keep the existing fixtures and retry when the target returns 200.`,
+    )
+  }
+  if (meta?.complete === false) {
+    throw new Error(
+      'Refusing to accept incomplete target evidence: capture-meta.json marks this capture round incomplete.',
+    )
+  }
 
   const copied = []
   const missing = []
@@ -670,10 +781,12 @@ export function acceptTargetUpdate(siteId, options = {}) {
     copied.push(rel)
   }
 
+  const sources = writeAcceptedTargetSources(current, meta)
   const accepted = {
     siteId,
     copied,
     missing,
+    sources,
     skippedRemoved: report.routes?.removed ?? [],
     note: 'Removed routes were not deleted from fixtures or apps/web. That is a later implementation decision.',
   }
@@ -684,11 +797,13 @@ export function acceptTargetUpdate(siteId, options = {}) {
 function pathToRouteName(pathname) {
   const trimmed = pathname.replace(/\/+$/, '')
   if (trimmed === '' || trimmed === '/') return 'home'
-  return trimmed
-    .replace(/^\//, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'page'
+  return (
+    trimmed
+      .replace(/^\//, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'page'
+  )
 }
 
 export async function discoverPublicLinks(page, origin) {
@@ -698,7 +813,13 @@ export async function discoverPublicLinks(page, origin) {
   const found = []
   const seen = new Set()
   for (const href of hrefs) {
-    if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:'))
+    if (
+      !href ||
+      href.startsWith('#') ||
+      href.startsWith('mailto:') ||
+      href.startsWith('tel:') ||
+      href.startsWith('javascript:')
+    )
       continue
     let url
     try {
@@ -729,6 +850,77 @@ function mergeLiveStructure(existing = {}, live) {
         ? live.interactions
         : (existing.interactions ?? []),
   }
+}
+
+export function capturesExpectedEvidence(profile, staging, routes, options = {}) {
+  const removed = new Set(options.removedRoutes ?? [])
+  const visited = Array.isArray(options.visited)
+    ? options.visited
+    : (readCaptureMeta(staging)?.visited ?? [])
+  const successfulVisits = new Set(
+    visited
+      .filter(
+        (item) =>
+          !item?.skipped &&
+          item?.route &&
+          item?.viewport &&
+          Number.isInteger(item?.status) &&
+          item.status >= 200 &&
+          item.status < 400,
+      )
+      .map((item) => `${item.route}@${item.viewport}`),
+  )
+  const expected = []
+  for (const route of routes) {
+    if (removed.has(route.name)) continue
+    for (const viewport of profile.viewports) {
+      const structureKey = structureKeyForRoute(route, viewport.name)
+      expected.push({
+        route: route.name,
+        viewport: viewport.name,
+        structureKey,
+        structure: resolve(staging, 'structure.json'),
+        styles: resolve(staging, 'styles', `${route.name}.${viewport.name}.json`),
+        baseline: resolve(staging, 'baselines', `${route.name}.${viewport.name}.png`),
+      })
+    }
+  }
+  const structure = readJson(resolve(staging, 'structure.json'), {}) ?? {}
+  const missing = []
+  for (const item of expected) {
+    // 只认本轮实际成功的访问记录，staging 里继承的旧文件不能单独充当本轮证据。
+    if (!successfulVisits.has(`${item.route}@${item.viewport}`)) {
+      missing.push({ ...item, kind: 'visit' })
+      continue
+    }
+    if (!structure[item.structureKey]) {
+      missing.push({ ...item, kind: 'structure' })
+      continue
+    }
+    if (!existsSync(item.styles)) {
+      missing.push({ ...item, kind: 'styles' })
+      continue
+    }
+    if (!existsSync(item.baseline)) missing.push({ ...item, kind: 'baseline' })
+  }
+  return {
+    expected: expected.map((item) => ({
+      route: item.route,
+      viewport: item.viewport,
+      structureKey: item.structureKey,
+    })),
+    missing: missing.map((item) => ({
+      route: item.route,
+      viewport: item.viewport,
+      structureKey: item.structureKey,
+      kind: item.kind,
+    })),
+    complete: missing.length === 0,
+  }
+}
+
+function readCaptureMeta(staging) {
+  return readJson(resolve(staging, 'capture-meta.json'), null)
 }
 
 async function recaptureAssets(staging, observed) {
@@ -778,17 +970,24 @@ export async function recaptureTargetToStaging(siteId, options = {}) {
 
   let document = readJson(resolve(staging, 'sections.json'), {}) ?? {}
   let structure = readJson(resolve(staging, 'structure.json'), {}) ?? {}
-  let apiManifest = readJson(resolve(staging, 'api/manifest.json'), emptyApiManifest(siteId, 'pending'))
+  let apiManifest = readJson(
+    resolve(staging, 'api/manifest.json'),
+    emptyApiManifest(siteId, 'pending'),
+  )
   const capturedApi = []
   const skippedApi = []
   const seenApi = new Set()
   const discovered = []
   const seenLinks = new Set()
   const missingRoutes = []
+  const captureFailures = []
+  const notFoundRoutes = new Map()
   const visited = []
   const observedAssets = []
   const { newPage, withBrowser, screenshotFullPage } = await import('./browser.js')
   const { readStructure } = await import('./structure.js')
+
+  const selectedRoutes = profile.routes.filter((route) => !filter || filter.has(route.name))
 
   function rememberSkip(url, reason) {
     const stamp = `${url}|${reason}`
@@ -860,18 +1059,32 @@ export async function recaptureTargetToStaging(siteId, options = {}) {
         void onResponse(response)
       })
       try {
-        for (const route of profile.routes) {
-          if (filter && !filter.has(route.name)) continue
+        for (const route of selectedRoutes) {
           if (isBlockedTargetPath(route.path)) {
             visited.push({ route: route.name, viewport: viewport.name, skipped: 'blocked-path' })
             continue
           }
-          const url = targetRouteUrl(origin, route.path)
+          const url = targetRouteUrl(
+            origin,
+            route.path,
+            profile.targetBasePath ?? '',
+            profile.trailingSlash ?? 'preserve',
+          )
           let response
           try {
             response = await prepareTargetPage(page, url)
           } catch (error) {
-            visited.push({ route: route.name, viewport: viewport.name, skipped: error.message })
+            const failure = {
+              kind: 'navigation-error',
+              route: route.name,
+              viewport: viewport.name,
+              status: null,
+              requestUrl: url,
+              finalUrl: page.url() || null,
+              message: error.message,
+            }
+            captureFailures.push(failure)
+            visited.push({ ...failure, skipped: 'navigation-error' })
             continue
           }
           const status = response?.status?.() ?? 0
@@ -879,21 +1092,52 @@ export async function recaptureTargetToStaging(siteId, options = {}) {
             visited.push({ route: route.name, viewport: viewport.name, skipped: 'privileged' })
             continue
           }
-          if (status === 404 || status >= 500) {
-            missingRoutes.push(route.name)
-            delete structure[route.name]
-            for (const file of walkFiles(resolve(staging, 'baselines'))) {
-              if (file.startsWith(`${route.name}.`)) rmSync(resolve(staging, 'baselines', file), { force: true })
+          if (status >= 500) {
+            // 临时 5xx 不能当成路由删除，也不发布这次的部分证据。
+            const failure = {
+              kind: 'http-5xx',
+              route: route.name,
+              viewport: viewport.name,
+              status,
+              requestUrl: url,
+              finalUrl: page.url() || url,
             }
-            visited.push({ route: route.name, viewport: viewport.name, skipped: `http-${status}` })
+            captureFailures.push(failure)
+            visited.push({ ...failure, skipped: `http-${status}` })
+            continue
+          }
+          if (status === 404 || status === 410) {
+            // 只有所有必需视口都确认不存在时才算路由删除；混合结果属于证据不完整。
+            const byViewport = notFoundRoutes.get(route.name) ?? new Map()
+            byViewport.set(viewport.name, {
+              status,
+              route: route.name,
+              viewport: viewport.name,
+              requestUrl: url,
+              finalUrl: page.url() || url,
+            })
+            notFoundRoutes.set(route.name, byViewport)
+            visited.push({
+              route: route.name,
+              viewport: viewport.name,
+              skipped: `http-${status}`,
+              status,
+              requestUrl: url,
+              finalUrl: page.url() || url,
+            })
             continue
           }
           await page.waitForTimeout(800)
           const live = await readStructure(page)
-          structure[route.name] = mergeLiveStructure(structure[route.name], live)
+          const structureKey = structureKeyForRoute(route, viewport.name)
+          // 旧档案的通用结构作为后备，目标没有组件/交互钩子时保留已登记标记。
+          const fallbackStructure =
+            structure[structureKey] ?? structure[structureBase(route)] ?? structure[route.name]
+          structure[structureKey] = mergeLiveStructure(fallbackStructure, live)
           for (const link of await discoverPublicLinks(page, origin)) {
             if (seenLinks.has(link.name)) continue
-            if (profile.routes.some((item) => item.name === link.name || item.path === link.path)) continue
+            if (profile.routes.some((item) => item.name === link.name || item.path === link.path))
+              continue
             seenLinks.add(link.name)
             discovered.push(link)
           }
@@ -911,7 +1155,11 @@ export async function recaptureTargetToStaging(siteId, options = {}) {
             }
             const tree = await readSectionStyles(page, [resolved], STYLE_KEYS)
             const recorded = tree[resolved.id] ?? { styles: {}, probes: {} }
-            captures.push({ ...resolved, styles: recorded.styles ?? {}, probes: recorded.probes ?? {} })
+            captures.push({
+              ...resolved,
+              styles: recorded.styles ?? {},
+              probes: recorded.probes ?? {},
+            })
           }
           const fixture = buildStylesFixture({
             source: 'target',
@@ -930,6 +1178,7 @@ export async function recaptureTargetToStaging(siteId, options = {}) {
             route: route.name,
             viewport: viewport.name,
             url,
+            finalUrl: page.url() || url,
             status,
             captured: captures.filter((item) => !item.missing).length,
           })
@@ -940,22 +1189,75 @@ export async function recaptureTargetToStaging(siteId, options = {}) {
     }
   })
 
-  writeJson(resolve(staging, 'structure.json'), structure)
-  writeJson(resolve(staging, 'sections.json'), document)
   const mergedApi = mergeApiManifest(apiManifest, {
     siteId,
-    apiMocks: capturedApi.length > 0 ? 'captured' : apiManifest?.apiMocks ?? 'pending',
+    apiMocks: capturedApi.length > 0 ? 'captured' : (apiManifest?.apiMocks ?? 'pending'),
     items: capturedApi,
     skipped: skippedApi,
   })
   writeJson(resolve(staging, 'api/manifest.json'), mergedApi)
   await recaptureAssets(staging, observedAssets)
+  for (const route of selectedRoutes) {
+    const byViewport = notFoundRoutes.get(route.name)
+    if (!byViewport) continue
+    const allMissing = profile.viewports.every((viewport) => byViewport.has(viewport.name))
+    if (allMissing) {
+      missingRoutes.push(route.name)
+      const base = structureBase(route)
+      for (const key of Object.keys(structure)) {
+        if (key === base || key.startsWith(`${base}.`)) delete structure[key]
+      }
+      for (const file of walkFiles(resolve(staging, 'baselines'))) {
+        if (file.startsWith(`${route.name}.`)) {
+          rmSync(resolve(staging, 'baselines', file), { force: true })
+        }
+      }
+      continue
+    }
+    for (const item of byViewport.values()) {
+      captureFailures.push({
+        kind: item.status === 404 ? 'http-404-partial' : 'http-410-partial',
+        ...item,
+      })
+    }
+  }
+
+  writeJson(resolve(staging, 'structure.json'), structure)
+  writeJson(resolve(staging, 'sections.json'), document)
+  const evidence = capturesExpectedEvidence(profile, staging, selectedRoutes, {
+    removedRoutes: missingRoutes,
+    visited,
+  })
+  const visits = new Map(
+    visited
+      .filter((item) => !item.skipped && item.route && item.viewport)
+      .map((item) => [`${item.route}@${item.viewport}`, item]),
+  )
+  const sources = evidence.expected
+    .map((item) => {
+      const visit = visits.get(`${item.route}@${item.viewport}`)
+      return {
+        kind: 'target',
+        route: item.route,
+        viewport: item.viewport,
+        image: `${item.route}.${item.viewport}.png`,
+        baseUrl: origin,
+        requestUrl: visit?.url ?? null,
+        finalUrl: visit?.finalUrl ?? null,
+      }
+    })
+    .filter((item) => item.requestUrl)
   const meta = {
     siteId,
     origin,
     visited,
     discoveredRoutes: discovered,
     missingRoutes: unique(missingRoutes),
+    failures: captureFailures,
+    requiredViewports: profile.viewports.map((viewport) => viewport.name),
+    evidence,
+    sources,
+    complete: captureFailures.length === 0 && evidence.complete,
     capturedAt: new Date().toISOString(),
   }
   writeJson(resolve(staging, 'capture-meta.json'), meta)
@@ -975,5 +1277,26 @@ export function compareTargetSite(siteId, options = {}) {
   }
   const report = compareSnapshots(current, staged, { siteId, profile })
   report.siteId = siteId
+  const stagedRoot = options.stagingRoot ?? stagingRoot(siteId, root)
+  const meta = readCaptureMeta(stagedRoot)
+  report.capture = meta
+    ? {
+        complete: meta.complete ?? null,
+        origin: meta.origin ?? null,
+        failures: Array.isArray(meta.failures) ? meta.failures : [],
+        evidence:
+          meta.evidence && typeof meta.evidence === 'object'
+            ? {
+                complete: meta.evidence.complete ?? null,
+                missing: Array.isArray(meta.evidence.missing) ? meta.evidence.missing : [],
+              }
+            : null,
+      }
+    : {
+        complete: null,
+        origin: null,
+        failures: [],
+        evidence: null,
+      }
   return report
 }

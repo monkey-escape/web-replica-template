@@ -1,14 +1,15 @@
-import { createWriteStream, existsSync, mkdirSync, readFileSync, copyFileSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
+import { buildAssetUrlIndex, localizeCssUrls } from '@replica/parity/asset-localize'
 import { repoRoot, assertSiteId } from '@replica/parity/paths'
 
 function help() {
   console.log(`Usage:
-  node scripts/capture-assets.mjs --site <site-id> [--manifest <file>]
+  node scripts/capture-assets.mjs --site <site-id> [--manifest <file>] [--rewrite-css]
   node scripts/capture-assets.mjs --self-test
 
 Download public images, fonts, and video listed in
@@ -18,7 +19,12 @@ HTML; rewrite pages to those URLs after the files are in place.
 
 Each manifest item needs a key. Give either "url" (http or https) or "from"
 (a local file path). Do not list login-walled, /api/, or otherwise restricted
-paths.`)
+paths.
+
+--rewrite-css also rewrites url() and @import refs inside downloaded .css
+files to /media/<site-id>/<key>. Refs are only rewritten when the target key
+is itself listed in the manifest; unmapped refs stay untouched and are
+reported so you can add them and re-run.`)
 }
 
 function loadManifest(file) {
@@ -81,6 +87,7 @@ const args = parseArgs({
   options: {
     site: { type: 'string' },
     manifest: { type: 'string' },
+    'rewrite-css': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
     'self-test': { type: 'boolean' },
   },
@@ -110,6 +117,34 @@ const manifest =
     : resolve(repoRoot, 'fixtures/sites', args.site, 'assets/manifest.json')
 
 const { results, assetsRoot } = await capture(args.site, manifest)
+
+// --rewrite-css：下载的 CSS 内部 url()/@import 改写为 /media/<site-id>/<key>。
+// 只改写 manifest 里已收录的键；未收录的保持原样并逐条列出。
+if (args['rewrite-css']) {
+  const { items } = loadManifest(manifest)
+  const index = buildAssetUrlIndex(items)
+  for (const item of results) {
+    if (!item.ok || !item.key.endsWith('.css')) continue
+    const cssFile = resolve(assetsRoot, item.key)
+    const sourceUrl = items.find((entry) => entry.key === item.key)?.url
+    const localized = localizeCssUrls(readFileSync(cssFile, 'utf8'), {
+      index,
+      baseUrl: sourceUrl,
+      mediaPrefix: `/media/${args.site}`,
+      fileExists: (key) => existsSync(resolve(assetsRoot, key)),
+    })
+    writeFileSync(cssFile, localized.css)
+    results.push({
+      key: `${item.key} (css refs)`,
+      ok: true,
+      via: `rewritten=${localized.counts.rewritten} unmapped=${localized.counts.unmapped}`,
+    })
+    for (const url of localized.counts.details.unmapped) {
+      console.error(`  css unmapped target asset (add to manifest, re-run): ${url}`)
+    }
+  }
+}
+
 for (const item of results) console.log(`${item.ok ? 'ok' : 'fail'} ${item.key} (${item.via})`)
 console.log(`assets root: ${assetsRoot}`)
 console.log('Rewrite runtime URLs to /media/' + args.site + '/<key>. Do not hotlink the target site.')

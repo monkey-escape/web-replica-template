@@ -20,7 +20,12 @@ export function renderRecap({ date, commits, reports, rot }) {
     incompleteReports.length === 0
       ? '- 没有被排除的半成品日志。'
       : incompleteReports
-          .map((report) => `- 排除 \`${report.file}\`：报告没有 complete: true，不能拿来写复盘。`)
+          .map((report) => {
+            if (report.unverifiedReason) {
+              return `- 排除 \`${report.file}\`：证据未通过 manifest 校验（${report.unverifiedReason}）。`
+            }
+            return `- 排除 \`${report.file}\`：报告没有 complete: true，不能拿来写复盘。`
+          })
           .join('\n')
 
   const rotText =

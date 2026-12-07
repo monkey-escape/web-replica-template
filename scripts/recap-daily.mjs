@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { parseArgs } from '@replica/parity/args'
+import { cleanTempCache, verifyRunManifest } from '@replica/parity/artifacts'
 import { repoRoot } from '@replica/parity/paths'
 import { renderRecap } from '@replica/parity/recap'
 import { findRot } from '@replica/parity/rot'
@@ -18,7 +19,9 @@ Logs without "complete": true are listed and then ignored.
 --apply-clean deletes only:
   - files whose first line contains @replica-rotten
   - *.bak, *.orig, and *.obsolete.*
-  - files under temp/`)
+  - cache directories under temp/ (node_modules, dist, .wrangler, .vite, .turbo)
+Reports, screenshots, logs, and workspace source under temp/ are preserved.
+Run node scripts/audit-artifacts.mjs for a classified audit.`)
 }
 
 function commitsFor(date) {
@@ -55,6 +58,20 @@ function collectLogs(dir, found) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
         found.push({ file, complete: false, siteId: 'unknown' })
         continue
+      }
+      if (value.complete === true) {
+        const verification = value.manifest
+          ? verifyRunManifest(repoRoot, value.manifest)
+          : { ok: false, errors: ['missing manifest'] }
+        if (!verification.ok) {
+          found.push({
+            ...value,
+            file,
+            complete: false,
+            unverifiedReason: verification.errors.slice(0, 3).join('; '),
+          })
+          continue
+        }
       }
       found.push({ ...value, file })
     } catch {
@@ -129,14 +146,22 @@ let markdown = renderRecap({
 const cleaned = []
 if (args['apply-clean']) {
   for (const item of rot) {
-    if (!item.deletable) continue
+    if (!item.deletable || item.path === 'temp' || item.path.startsWith('temp/')) continue
     if (safeRemove(repoRoot, item.path)) cleaned.push(item.path)
   }
+  const cache = cleanTempCache(resolve(repoRoot, 'temp'), { dryRun: false })
+  const cacheLine =
+    cache.removed.length === 0
+      ? '- 没有发现 temp 缓存目录。'
+      : `- 已删除 ${cache.removed.length} 个 temp 缓存目录，释放 ${(cache.bytes / 1024 / 1024).toFixed(1)} MB；evidence 保留。`
   markdown = `${markdown.replace(
     '- 尚未执行清理。',
-    cleaned.length === 0
-      ? '- 没有删除任何文件。'
-      : cleaned.map((file) => `- 已删除 \`${file}\``).join('\n'),
+    [
+      cleaned.length === 0
+        ? '- 没有删除任何标记文件。'
+        : cleaned.map((file) => `- 已删除 \`${file}\``).join('\n'),
+      cacheLine,
+    ].join('\n'),
   )}\n`
 }
 

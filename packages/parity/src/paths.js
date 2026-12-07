@@ -12,10 +12,36 @@ export function assertSiteId(siteId) {
   return siteId
 }
 
-export function routeUrl(baseUrl, path) {
-  const url = new URL(baseUrl)
-  url.pathname = path
-  url.search = ''
-  url.hash = ''
+export function joinBasePath(basePath, path) {
+  const base = String(basePath ?? '').replace(/\/+$/, '')
+  const child = String(path || '/')
+  if (!base || base === '/') return child.startsWith('/') ? child : `/${child}`
+  return `${base}${child.startsWith('/') ? child : `/${child}`}`
+}
+
+export function applyTrailingSlash(path, policy = 'preserve') {
+  if (policy === 'preserve') return String(path ?? '/')
+  const value = String(path ?? '/')
+  const hashIndex = value.indexOf('#')
+  const fragment = hashIndex === -1 ? '' : value.slice(hashIndex)
+  const withoutHash = hashIndex === -1 ? value : value.slice(0, hashIndex)
+  const queryIndex = withoutHash.indexOf('?')
+  const query = queryIndex === -1 ? '' : withoutHash.slice(queryIndex)
+  let pathname = queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex)
+  if (pathname === '/' || pathname === '') pathname = '/'
+  else if (policy === 'strip') pathname = pathname.replace(/\/+$/, '')
+  else if (policy === 'add') pathname = `${pathname.replace(/\/+$/, '')}/`
+  return `${pathname}${query}${fragment}`
+}
+
+export function routeUrl(baseUrl, path, basePath = '', trailingSlash = 'preserve') {
+  // 不要用 url.pathname = path：'#/about' 会被编码成 %23，哈希路由丢失。
+  // 用 URL 解析保留 path 自带的 query 和哈希路由 fragment。
+  const url = new URL(
+    applyTrailingSlash(joinBasePath(basePath, path), trailingSlash),
+    new URL(baseUrl).toString(),
+  )
+  if (!String(path ?? '').includes('?')) url.search = ''
+  if (!String(path ?? '').includes('#')) url.hash = ''
   return url.toString()
 }

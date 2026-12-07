@@ -122,14 +122,24 @@ export function earliestStageOf(failures, sharedIds = []) {
 export function nextIdentity(next) {
   if (!next) return null
   const where = next.section ?? next.item ?? ''
-  return [next.stage ?? '', next.route ?? '', next.viewport ?? '', where, next.reason ?? ''].join('|')
+  return [
+    next.stage ?? '',
+    next.route ?? '',
+    next.viewport ?? '',
+    next.state ?? '',
+    where,
+    next.reason ?? '',
+  ].join('|')
 }
 
 export function residualKey(item) {
+  // state 必须参与键：同一 section 在不同动画状态下的残差是两条线索，
+  // 合并会让一条的修复掩盖另一条的回归。
   return [
     item?.stage ?? '',
     item?.route ?? '',
     item?.viewport ?? '',
+    item?.state ?? '',
     item?.section ?? item?.item ?? '',
     item?.reason ?? item?.kind ?? '',
   ].join('|')
@@ -237,6 +247,7 @@ export function applyLoopMemory(report, previous = null, options = {}) {
       stage: item.stage,
       route: item.route,
       viewport: item.viewport,
+      ...(item.state ? { state: item.state } : {}),
       section: item.section,
       reason: item.reason ?? item.kind,
       item: item.item,

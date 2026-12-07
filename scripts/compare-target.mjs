@@ -76,18 +76,23 @@ const root = repoRoot
 const paths = reportPaths(siteId, root)
 
 if (args.accept) {
-  const accepted = acceptTargetUpdate(siteId, { root })
-  console.log(`Accepted ${accepted.copied.length} file(s) into fixtures/sites/${siteId}/`)
-  for (const file of accepted.copied) console.log(`  copied ${file}`)
-  if (accepted.skippedRemoved.length) {
-    console.log(
-      `Removed routes were listed only, not deleted: ${accepted.skippedRemoved.join(', ')}`,
-    )
+  try {
+    const accepted = acceptTargetUpdate(siteId, { root })
+    console.log(`Accepted ${accepted.copied.length} file(s) into fixtures/sites/${siteId}/`)
+    for (const file of accepted.copied) console.log(`  copied ${file}`)
+    if (accepted.skippedRemoved.length) {
+      console.log(
+        `Removed routes were listed only, not deleted: ${accepted.skippedRemoved.join(', ')}`,
+      )
+    }
+    console.log(`Log: ${paths.accepted}`)
+    console.log('Analyze the delta (shared components first, then pages) before editing apps/web.')
+    console.log('Then run node scripts/clone-loop.mjs --site ' + siteId + ' and repair only changed/failed routes.')
+    process.exit(0)
+  } catch (error) {
+    console.error(`compare-target: ${error.message}`)
+    process.exit(1)
   }
-  console.log(`Log: ${paths.accepted}`)
-  console.log('Analyze the delta (shared components first, then pages) before editing apps/web.')
-  console.log('Then run node scripts/clone-loop.mjs --site ' + siteId + ' and repair only changed/failed routes.')
-  process.exit(0)
 }
 
 if (!args['from-staging']) {
@@ -107,6 +112,14 @@ console.log(`status: ${report.status}`)
 console.log(`next: ${report.next}`)
 console.log(`Report: ${paths.json}`)
 console.log(`Summary: ${paths.markdown}`)
+if (report.capture?.complete === false) {
+  console.log('Target capture is incomplete; --accept will refuse to publish these fixtures.')
+  for (const failure of report.capture.failures ?? []) {
+    console.log(
+      `  ${failure.route}@${failure.viewport} ${failure.kind}${failure.status ? ` HTTP ${failure.status}` : ''} ${failure.requestUrl ?? ''} -> ${failure.finalUrl ?? ''}`,
+    )
+  }
+}
 if (report.status === 'changes') {
   console.log('Review the report, then run:')
   console.log(`  node scripts/compare-target.mjs --site ${siteId} --accept`)

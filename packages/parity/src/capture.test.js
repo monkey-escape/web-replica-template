@@ -3,7 +3,10 @@ import { test } from 'node:test'
 import {
   assertTargetOrigin,
   buildStylesFixture,
+  buildTargetCaptureReport,
   candidateTargetSelectors,
+  documentResponseFailure,
+  isSuccessfulDocumentStatus,
   mergeCaptureSummary,
   headingSlugMatch,
   isBlockedTargetPath,
@@ -27,14 +30,24 @@ test('public-safe target URL guards allow account shells and block privileged pa
   assert.equal(isBlockedTargetPath('/requisition/new'), true)
   assert.equal(isBlockedTargetPath('/login'), true)
   assert.equal(isBlockedTargetPath('/checkout'), true)
+  assert.equal(isBlockedTargetPath('/api%2Fusers'), true)
+  assert.equal(isBlockedTargetPath('/api%252Fusers'), true)
+  assert.equal(isBlockedTargetPath('/requisition%2Fx'), true)
+  assert.equal(isBlockedTargetPath('/login%2Fnext'), true)
   assert.equal(isBlockedTargetPath('/account'), false)
   assert.equal(isBlockedTargetPath('/account/'), false)
   assert.equal(isBlockedTargetPath('/catalog/'), false)
   assert.equal(isBlockedTargetPath('/'), false)
-  assert.equal(assertTargetOrigin('https://www.peptidewholesalers.com/about'), 'https://www.peptidewholesalers.com')
+  assert.equal(
+    assertTargetOrigin('https://www.peptidewholesalers.com/about'),
+    'https://www.peptidewholesalers.com',
+  )
   assert.throws(() => assertTargetOrigin('ftp://example.com'), /http/)
   assert.throws(() => assertTargetOrigin('https://user:pass@example.com'), /credentials/)
-  assert.equal(targetRouteUrl('https://www.example.com', '/catalog/'), 'https://www.example.com/catalog/')
+  assert.equal(
+    targetRouteUrl('https://www.example.com', '/catalog/'),
+    'https://www.example.com/catalog/',
+  )
   assert.throws(() => targetRouteUrl('https://www.example.com', '/api/secret'), /blocked/)
 })
 
@@ -44,10 +57,10 @@ test('heading slug match and landmark candidates resolve without target data-com
   assert.equal(headingSlugMatch('certificates-teaser', 'CERTIFICATES'), true)
   assert.equal(headingSlugMatch('hero', 'Wholesale peptides. 6× tested. Delivered fast.'), false)
   assert.equal(headingSlugMatch('contact-details', 'CONTACT'), false)
-  assert.deepEqual(candidateTargetSelectors({ id: 'site-header', selector: "[data-component='site-header']" }), [
-    'header',
-    "[data-component='site-header']",
-  ])
+  assert.deepEqual(
+    candidateTargetSelectors({ id: 'site-header', selector: "[data-component='site-header']" }),
+    ['header', "[data-component='site-header']"],
+  )
   assert.equal(
     pickHeadingForSection({ id: 'how-we-work' }, ['How we work with you', 'QUALITY TESTING']),
     'How we work with you',
@@ -131,10 +144,16 @@ test('heading text matches ignore missing spaces between inline spans', () => {
     true,
   )
   assert.equal(
-    textsLooselyMatch('Order now, ships next business day. Save up to 30%.', 'ships next business day'),
+    textsLooselyMatch(
+      'Order now, ships next business day. Save up to 30%.',
+      'ships next business day',
+    ),
     true,
   )
-  assert.equal(textsLooselyMatch('6× TESTED', 'Wholesale peptides. 6× tested. Delivered fast.'), false)
+  assert.equal(
+    textsLooselyMatch('6× TESTED', 'Wholesale peptides. 6× tested. Delivered fast.'),
+    false,
+  )
   assert.equal(textsLooselyMatch('Weekday orders', 'Order now, ships next business day.'), false)
   assert.equal(isUsefulBox({ x: 0, y: 0, width: 1440, height: 0 }), false)
   assert.equal(isUsefulBox({ x: 0, y: 0, width: 390, height: 420 }), true)
@@ -174,7 +193,11 @@ test('viewport-specific targetSelectors are tried first and can mark a section a
   assert.equal(candidateTargetSelectors(section, 'desktop')[0], 'header.hero')
   assert.equal(candidateTargetSelectors(section, 'mobile')[0], 'section.mhero')
   assert.equal(candidateTargetSelectors(section, 'desktop').includes('#feature'), true)
-  const absent = { id: 'how-we-work', selector: "[data-component='how-we-work']", viewports: ['mobile'] }
+  const absent = {
+    id: 'how-we-work',
+    selector: "[data-component='how-we-work']",
+    viewports: ['mobile'],
+  }
   assert.equal(isSectionPresentOnViewport(absent, 'desktop'), false)
 })
 
@@ -197,9 +220,125 @@ test('mergeCaptureSummary keeps other routes when --route updates one row', () =
   )
   assert.equal(merged.summary.find((item) => item.route === 'home').captured, 4)
   assert.equal(merged.summary.find((item) => item.route === 'catalog').captured, 3)
-  const replaced = mergeCaptureSummary(merged, { siteId: 'demo', origin: 'https://example.com', summary: [{ route: 'legal', viewport: 'desktop', captured: 1, missing: [] }] }, { merge: false })
+  const replaced = mergeCaptureSummary(
+    merged,
+    {
+      siteId: 'demo',
+      origin: 'https://example.com',
+      summary: [{ route: 'legal', viewport: 'desktop', captured: 1, missing: [] }],
+    },
+    { merge: false },
+  )
   assert.equal(replaced.summary.length, 1)
   assert.equal(replaced.summary[0].route, 'legal')
+})
+
+test('target capture reports distinguish a failed round from a published round', () => {
+  assert.equal(isSuccessfulDocumentStatus(200), true)
+  assert.equal(isSuccessfulDocumentStatus(204), true)
+  assert.equal(isSuccessfulDocumentStatus(301), false)
+  assert.equal(isSuccessfulDocumentStatus(401), false)
+  assert.equal(isSuccessfulDocumentStatus(503), false)
+  assert.equal(isSuccessfulDocumentStatus(null), false)
+
+  const failure = documentResponseFailure({
+    route: 'home',
+    viewport: 'mobile',
+    response: { status: () => 503 },
+    requestUrl: 'https://example.com/',
+    finalUrl: 'https://example.com/final',
+  })
+  assert.deepEqual(failure, {
+    kind: 'http-status',
+    route: 'home',
+    viewport: 'mobile',
+    status: 503,
+    requestUrl: 'https://example.com/',
+    finalUrl: 'https://example.com/final',
+  })
+  assert.equal(
+    documentResponseFailure({
+      route: 'home',
+      viewport: 'desktop',
+      response: { status: () => 200 },
+      requestUrl: 'https://example.com/',
+      finalUrl: 'https://example.com/',
+    }),
+    null,
+  )
+  assert.equal(
+    documentResponseFailure({
+      route: 'home',
+      viewport: 'desktop',
+      response: null,
+      requestUrl: 'https://example.com/',
+      finalUrl: null,
+    })?.kind,
+    'missing-response',
+  )
+
+  const existing = {
+    siteId: 'demo',
+    origin: 'https://example.com',
+    summary: [
+      { route: 'home', viewport: 'mobile', captured: 2, missing: [] },
+      { route: 'catalog', viewport: 'desktop', captured: 3, missing: [] },
+    ],
+  }
+  const failed = buildTargetCaptureReport({
+    existing,
+    siteId: 'demo',
+    origin: 'https://example.com',
+    summary: [{ route: 'home', viewport: 'desktop', captured: 1, missing: [], stylesHash: 'new' }],
+    failures: [failure],
+  })
+  assert.equal(failed.status, 'failed')
+  assert.equal(failed.published, false)
+  assert.equal(failed.complete, false)
+  assert.equal(failed.summary.length, 1)
+  assert.equal(failed.summary[0].stylesHash, 'new')
+  assert.equal(failed.previousSummary.length, 2)
+  assert.equal(failed.failures[0].status, 503)
+
+  const failedAgain = buildTargetCaptureReport({
+    existing: failed,
+    siteId: 'demo',
+    origin: 'https://example.com',
+    summary: [],
+    failures: [failure],
+  })
+  // 连续失败时仍以最后一次已发布摘要为历史基准。
+  assert.deepEqual(failedAgain.previousSummary, existing.summary)
+
+  const recoveredAfterFailure = buildTargetCaptureReport({
+    existing: failed,
+    siteId: 'demo',
+    origin: 'https://example.com',
+    summary: [{ route: 'home', viewport: 'desktop', captured: 5, missing: [] }],
+    failures: [],
+    merge: true,
+  })
+  assert.equal(recoveredAfterFailure.summary.find((item) => item.route === 'catalog')?.captured, 3)
+  assert.equal(
+    recoveredAfterFailure.summary.find(
+      (item) => `${item.route}@${item.viewport}` === 'home@desktop',
+    )?.captured,
+    5,
+  )
+
+  const published = buildTargetCaptureReport({
+    existing,
+    siteId: 'demo',
+    origin: 'https://example.com',
+    summary: [{ route: 'home', viewport: 'desktop', captured: 4, missing: [] }],
+    failures: [],
+    merge: true,
+  })
+  assert.equal(published.status, 'published')
+  assert.equal(published.published, true)
+  assert.equal(published.complete, true)
+  assert.equal(published.summary.find((item) => item.route === 'catalog')?.captured, 3)
+  assert.equal(published.summary.find((item) => `${item.route}@${item.viewport}` === 'home@desktop')?.captured, 4)
 })
 
 test('buildStylesFixture records child probes next to container styles', () => {
@@ -223,4 +362,19 @@ test('buildStylesFixture records child probes next to container styles', () => {
   )
   assert.equal(fixture.styleMap.hero['font-size'], '16px')
   assert.equal(fixture.probeMap.hero.heading['font-size'], '80px')
+})
+
+test('target URL composition supports base path and trailing slash policy', () => {
+  assert.equal(
+    targetRouteUrl('https://www.example.com', '/about', '/aos', 'preserve'),
+    'https://www.example.com/aos/about',
+  )
+  assert.equal(
+    targetRouteUrl('https://www.example.com', '/about/', '/aos', 'strip'),
+    'https://www.example.com/aos/about',
+  )
+  assert.equal(
+    targetRouteUrl('https://www.example.com', '/about', '/aos', 'add'),
+    'https://www.example.com/aos/about/',
+  )
 })

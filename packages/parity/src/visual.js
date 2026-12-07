@@ -73,17 +73,40 @@ export function comparePngFiles(actualPath, expectedPath, options = {}) {
   return publicResult
 }
 
-export function baselinePath(profile, route, viewport, root = repoRoot) {
+export function baselinePath(profile, route, viewport, root = repoRoot, state = null) {
   const dir = profile.baselines ?? `fixtures/sites/${profile.siteId}/baselines`
-  const name = viewport?.name ? `${route.name}.${viewport.name}.png` : `${route.name}.png`
+  const suffix = state ? `.${state}` : ''
+  const name = viewport?.name
+    ? `${route.name}.${viewport.name}${suffix}.png`
+    : `${route.name}${suffix}.png`
   return resolve(root, dir, name)
 }
 
-export function baselineExists(profile, route, viewport, root = repoRoot) {
-  return existsSync(baselinePath(profile, route, viewport, root))
+export function baselineExists(profile, route, viewport, root = repoRoot, state = null) {
+  return existsSync(baselinePath(profile, route, viewport, root, state))
 }
 
-export function maxDiffRatioFor(route, profile) {
+function stateMaxDiffRatioFrom(map, state) {
+  if (!map || typeof map !== 'object' || Array.isArray(map) || !state) return undefined
+  if (!Object.hasOwn(map, state)) return undefined
+  const value = map[state]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+    throw new Error(`visual.stateMaxDiffRatio["${state}"] must be a number between 0 and 1.`)
+  }
+  return value
+}
+
+/**
+ * 整页与区块共用的预算。动画状态可以声明自己的预算：
+ * route.visual.stateMaxDiffRatio[state] > profile.visual.stateMaxDiffRatio[state]。
+ * scroll 中间态或 reveal 中的状态残差天然更高，不要为它们放宽整页阈值。
+ */
+export function maxDiffRatioFor(route, profile, state = null) {
+  const perState = stateMaxDiffRatioFrom(
+    route.visual?.stateMaxDiffRatio ?? profile.visual?.stateMaxDiffRatio,
+    state,
+  )
+  if (perState !== undefined) return perState
   if (typeof route.visual?.maxDiffRatio === 'number') return route.visual.maxDiffRatio
   if (route.mode === 'strict') return profile.visual?.strictMaxDiffRatio ?? 0
   return profile.visual?.adaptMaxDiffRatio ?? 0

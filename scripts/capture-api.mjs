@@ -194,7 +194,7 @@ await withBrowser(async (browser) => {
           console.log(`skipped ${route.name}@${viewport.name}: blocked path ${route.path}`)
           continue
         }
-        const url = targetRouteUrl(origin, route.path)
+        const url = targetRouteUrl(origin, route.path, profile?.targetBasePath ?? '', profile?.trailingSlash ?? 'preserve')
         await prepareTargetPage(page, url)
         await page.waitForTimeout(800)
         console.log(`listened ${route.name}@${viewport.name} from ${url}`)

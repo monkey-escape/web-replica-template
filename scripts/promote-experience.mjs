@@ -10,6 +10,7 @@ import {
   assessRemotes,
   formatPromotionPlan,
   planPromotion,
+  validateExperience,
 } from '@replica/parity/promote-experience'
 
 const args = parseArgs(process.argv.slice(2))
@@ -19,6 +20,7 @@ function help() {
   node scripts/promote-experience.mjs
   node scripts/promote-experience.mjs --pr
   node scripts/promote-experience.mjs --self-test
+  node scripts/promote-experience.mjs --check
 
 Run this from an implementation repo, after a lesson has been written and edited.
 The template itself does not run the clone; reusable lessons and new traps go back
@@ -28,6 +30,10 @@ to the template through a pull request.
   2. Write and edit docs/experience/lessons/ so the note is reusable and has no business data.
   3. Run this command to preview what would be copied (apps, fixtures, baselines, and API data stay behind).
   4. Re-run with --pr to open a branch and pull request against the template upstream.
+
+--check validates the local experience store without touching git: trap ids are
+unique, source_lesson paths exist, and regression_tests paths exist. Missing
+legacy fields are warnings, broken paths are errors.
 
 Site names and target hostnames are redacted in the copies. Secrets are refused.
 The implementation repo should keep the public template as git remote "upstream".`)
@@ -207,6 +213,16 @@ if (args['self-test']) {
   }
   console.log('promote-experience self-test passed')
   process.exit(0)
+}
+
+if (args.check) {
+  const report = validateExperience(repoRoot)
+  for (const warning of report.warnings) console.error(`warning: ${warning}`)
+  for (const error of report.errors) console.error(`error: ${error}`)
+  console.log(
+    `experience check: ${report.ok ? 'ok' : 'failed'} (${report.lessons.length} lessons, ${report.traps.length} active traps)`,
+  )
+  process.exit(report.ok ? 0 : 1)
 }
 
 const remote = resolveTemplateRemote(repoRoot)

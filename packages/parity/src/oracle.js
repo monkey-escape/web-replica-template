@@ -1,9 +1,4 @@
-import {
-  applyLoopMemory,
-  stageForFailure,
-  stageIndex,
-  STAGES,
-} from './schedule.js'
+import { applyLoopMemory, stageForFailure, stageIndex, STAGES } from './schedule.js'
 
 export const STATUS = {
   incomplete: 'incomplete',
@@ -52,6 +47,7 @@ export function residualsFrom(measure, visual, maintain, styles, sharedIds = [])
             mode: result.mode,
             path: result.path,
             phase: payload.phase,
+            ...(result.state ? { state: result.state } : {}),
             section: section.id,
             score: section.score,
             reason: section.reason,
@@ -67,6 +63,7 @@ export function residualsFrom(measure, visual, maintain, styles, sharedIds = [])
           mode: result.mode,
           path: result.path,
           phase: payload.phase,
+          ...(result.state ? { state: result.state } : {}),
           score: result.score,
           reason: result.failures[0]?.kind,
           evidence: result.diffPath,
@@ -99,7 +96,12 @@ export function pickNext({ maintain, measure, visual, styles, sharedIds = [] }) 
     for (const result of payload?.results ?? []) {
       for (const section of failingSections(result)) {
         const evidence = section.failures?.[0]?.item ?? result.failures?.[0]?.item
-        const stage = section.stage ?? stageForFailure({ ...section, kind: section.reason, section: section.id, failures: section.failures }, sharedIds)
+        const stage =
+          section.stage ??
+          stageForFailure(
+            { ...section, kind: section.reason, section: section.id, failures: section.failures },
+            sharedIds,
+          )
         candidates.push({
           kind: 'section',
           phase: payload.phase,
@@ -108,6 +110,7 @@ export function pickNext({ maintain, measure, visual, styles, sharedIds = [] }) 
           viewport: result.viewport,
           mode: result.mode,
           path: result.path,
+          ...(result.state ? { state: result.state } : {}),
           section: section.id,
           score: section.score ?? 0,
           reason: section.reason,
@@ -120,7 +123,10 @@ export function pickNext({ maintain, measure, visual, styles, sharedIds = [] }) 
       }
       if (result.pass === false && failingSections(result).length === 0) {
         const failure = result.failures?.[0]
-        const stage = stageForFailure(failure ?? { kind: 'failed', phase: payload.phase }, sharedIds)
+        const stage = stageForFailure(
+          failure ?? { kind: 'failed', phase: payload.phase },
+          sharedIds,
+        )
         candidates.push({
           kind: 'route',
           phase: payload.phase,
@@ -129,6 +135,7 @@ export function pickNext({ maintain, measure, visual, styles, sharedIds = [] }) 
           viewport: result.viewport,
           mode: result.mode,
           path: result.path,
+          ...(result.state ? { state: result.state } : {}),
           score: result.score ?? 0,
           reason: failure?.kind ?? 'failed',
           item: failure?.item,
@@ -144,7 +151,8 @@ export function pickNext({ maintain, measure, visual, styles, sharedIds = [] }) 
   const ranked = [...candidates].sort((left, right) => {
     const stageDiff = stageIndex(left.stage) - stageIndex(right.stage)
     if (stageDiff !== 0) return stageDiff
-    if ((left.mode === 'strict') !== (right.mode === 'strict')) return left.mode === 'strict' ? -1 : 1
+    if ((left.mode === 'strict') !== (right.mode === 'strict'))
+      return left.mode === 'strict' ? -1 : 1
     return (left.score ?? 0) - (right.score ?? 0)
   })
   return ranked[0]
@@ -182,7 +190,6 @@ export function summarizeRoutes(measure, visual, styles) {
   }
   return { failed, passed }
 }
-
 
 export function exactPixelSummary(visual) {
   const routes = (visual?.results ?? [])

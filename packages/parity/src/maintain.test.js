@@ -3,12 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import {
-  checkFileSoup,
-  checkMaintainability,
-  findHotlinks,
-  tokenColorValues,
-} from './maintain.js'
+import { checkFileSoup, checkMaintainability, findHotlinks, tokenColorValues,
+  stripHtmlComments } from './maintain.js'
 
 test('hotlinks catch remote images and fonts, not ordinary anchors', () => {
   const source = `
@@ -49,4 +45,22 @@ test('token colors are collected from nested analysis objects', () => {
     '#112233',
     '#fff',
   ])
+})
+
+test('findHotlinks skips references inside HTML comments', () => {
+  const source = [
+    '<body>',
+    '<!-- <script src="http://localhost:3002/dist/aos.js"></script> -->',
+    '<!--[if lt IE 9]><script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script><![endif]-->',
+    '<script src="https://cdn.example.com/app.js"></script>',
+    '</body>',
+  ].join('\n')
+  assert.deepEqual(findHotlinks(source), ['https://cdn.example.com/app.js'])
+})
+
+test('stripHtmlComments keeps script strings intact while removing real comments', () => {
+  const source = '<script>const s = "<!-- not a comment -->"</script><!-- real --><p>x</p>'
+  const stripped = stripHtmlComments(source)
+  assert.ok(stripped.includes('"<!-- not a comment -->"'), 'script string must survive')
+  assert.ok(!stripped.includes('real'))
 })

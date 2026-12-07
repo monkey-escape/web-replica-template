@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PNG } from 'pngjs'
-import { comparePng } from './visual.js'
+import { baselinePath, comparePng, maxDiffRatioFor } from './visual.js'
 
 function solid(width, height, rgba) {
   const image = new PNG({ width, height })
@@ -50,4 +50,36 @@ test('size mismatch also reports an exact residual of 1', () => {
   })
   assert.equal(result.exactMismatched, null)
   assert.equal(result.exactRatio, 1)
+})
+
+test('baselinePath adds an animation state suffix without changing the default', () => {
+  const profile = { siteId: 'demo', baselines: 'fixtures/sites/demo/baselines' }
+  assert.equal(
+    baselinePath(profile, { name: 'home' }, { name: 'desktop' }, '/root', 'revealed'),
+    '/root/fixtures/sites/demo/baselines/home.desktop.revealed.png',
+  )
+  assert.equal(
+    baselinePath(profile, { name: 'home' }, { name: 'desktop' }, '/root'),
+    '/root/fixtures/sites/demo/baselines/home.desktop.png',
+  )
+})
+
+test('stateMaxDiffRatio overrides the route budget per animation state', () => {
+  const profile = {
+    siteId: 'demo',
+    visual: { strictMaxDiffRatio: 0, stateMaxDiffRatio: { sweeping: 0.02 } },
+  }
+  const route = { mode: 'strict' }
+  assert.equal(maxDiffRatioFor(route, profile), 0)
+  assert.equal(maxDiffRatioFor(route, profile, 'sweeping'), 0.02)
+  // 路由级状态预算覆盖 profile。
+  const routeOverride = { mode: 'strict', visual: { stateMaxDiffRatio: { sweeping: 0.05 } } }
+  assert.equal(maxDiffRatioFor(routeOverride, profile, 'sweeping'), 0.05)
+  // 未声明的状态回退到默认预算。
+  assert.equal(maxDiffRatioFor(route, profile, 'revealed'), 0)
+})
+
+test('stateMaxDiffRatio rejects invalid values', () => {
+  const profile = { siteId: 'demo', visual: { stateMaxDiffRatio: { bad: 1.5 } } }
+  assert.throws(() => maxDiffRatioFor({ mode: 'strict' }, profile, 'bad'), /between 0 and 1/)
 })

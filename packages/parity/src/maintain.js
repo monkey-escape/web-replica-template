@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { extname, join, relative, resolve } from 'node:path'
+import { parse } from 'parse5'
 
 export const DEFAULT_LIMITS = {
   maxLines: 1200,
@@ -26,7 +27,34 @@ function failure(kind, item) {
   return { kind, key: 'maintainability', item }
 }
 
-export function findHotlinks(source) {
+/**
+ * 去掉 HTML 注释后返回原文（其余字节原样保留）。
+ * 注释不是运行时行为——条件注释里的旧 IE shim、注释掉的 dev 引用都不该
+ * 被判成 hotlink，否则修复者只能去删注释。用 parse5 定位，避免正则误吞
+ * script 字符串里的 "<!--"。
+ */
+export function stripHtmlComments(source) {
+  if (!source.includes('<!--')) return source
+  const document = parse(source, { sourceCodeLocationInfo: true })
+  const ranges = []
+  const walk = (node) => {
+    if (node.nodeName === '#comment' && node.sourceCodeLocation) {
+      ranges.push([node.sourceCodeLocation.startOffset, node.sourceCodeLocation.endOffset])
+    }
+    for (const child of node.childNodes ?? []) walk(child)
+  }
+  walk(document)
+  if (ranges.length === 0) return source
+  let output = source
+  for (const [start, end] of [...ranges].sort((a, b) => b[0] - a[0])) {
+    output = output.slice(0, start) + output.slice(end)
+  }
+  return output
+}
+
+export function findHotlinks(rawSource) {
+  // 注释先剥离：注释里的引用不是运行时行为（trap：条件注释里的旧 IE shim）。
+  const source = stripHtmlComments(String(rawSource ?? ''))
   const found = []
   const patterns = [
     /<(?:img|source|video|audio|script)\b[^>]*?\s(?:src|poster)\s*=\s*["']([^"']+)["']/gi,

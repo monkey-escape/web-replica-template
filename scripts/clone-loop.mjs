@@ -1,7 +1,8 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import { parseArgs } from '@replica/parity/args'
+import { writeRunManifest } from '@replica/parity/artifacts'
 import { checkGates, nextTrapId } from '@replica/parity/gates'
 import { checkMaintainability } from '@replica/parity/maintain'
 import { checkLocalMockApi } from '@replica/parity/mock-health'
@@ -11,6 +12,7 @@ import { writeJson } from '@replica/parity/report'
 import {
   earliestStageOf,
   loadSharedComponentIds,
+  residualKey,
   shouldSkipStage,
   STAGES,
   writeLoopMemory,
@@ -51,21 +53,157 @@ Start both dev servers before a real run:
   pnpm dev:web`)
 }
 
+function readJsonFile(file) {
+  if (!existsSync(file)) return { found: false }
+  try {
+    return { found: true, value: JSON.parse(readFileSync(file, 'utf8')) }
+  } catch (error) {
+    return { found: true, error: error.message }
+  }
+}
+
 function readPhase(file) {
-  if (!existsSync(file)) return null
-  return JSON.parse(readFileSync(file, 'utf8'))
+  const read = readJsonFile(file)
+  return read.found && !read.error ? read.value : null
 }
 
 function runPhase(script, siteId, out) {
-  const result = spawnSync(
-    process.execPath,
-    [resolve(repoRoot, script), '--site', siteId, '--out', out],
-    {
-      cwd: repoRoot,
-      stdio: 'inherit',
+  return spawnSync(process.execPath, [resolve(repoRoot, script), '--site', siteId, '--out', out], {
+    cwd: repoRoot,
+    stdio: 'inherit',
+  })
+}
+
+/**
+ * 跑一个阶段，并只接受本轮写出的完整结果。
+ * 子进程异常退出、被终止或没写文件时，旧阶段文件不能拿来冒充本轮结果。
+ */
+function runAndReadPhase(phase, script, siteId, file) {
+  mkdirSync(dirname(file), { recursive: true })
+  const run = runPhase(script, siteId, file)
+  const read = readJsonFile(file)
+  const outcome = {
+    phase,
+    script,
+    resultFile: file,
+    exitCode: run.status ?? null,
+    signal: run.signal ?? null,
+  }
+
+  if (run.error) {
+    return {
+      result: null,
+      outcome: {
+        ...outcome,
+        status: 'failed-to-start',
+        reason: `${phase} failed to start: ${run.error.message}`,
+      },
+    }
+  }
+  if (run.signal) {
+    return {
+      result: null,
+      outcome: {
+        ...outcome,
+        status: 'terminated',
+        reason: `${phase} was terminated by ${run.signal} before writing a complete result`,
+      },
+    }
+  }
+  if (!read.found) {
+    return {
+      result: null,
+      outcome: {
+        ...outcome,
+        status: 'missing',
+        reason: `${phase} produced no result before exiting ${outcome.exitCode ?? 'without a status'}; stale phase files are not reused`,
+      },
+    }
+  }
+  if (read.error) {
+    return {
+      result: null,
+      outcome: {
+        ...outcome,
+        status: 'invalid',
+        reason: `${phase} wrote an unreadable result: ${read.error}`,
+      },
+    }
+  }
+
+  const value = read.value
+  if (value?.phase === phase && value?.complete === true) {
+    const usableResults =
+      Array.isArray(value.results) &&
+      value.results.length > 0 &&
+      value.results.every((item) => item && typeof item === 'object')
+    if (!usableResults) {
+      return {
+        result: null,
+        outcome: {
+          ...outcome,
+          status: 'invalid',
+          reason: `${phase} reported complete:true without a usable results array; missing or empty results cannot be adjudicated`,
+        },
+      }
+    }
+    return { result: value, outcome: { ...outcome, status: 'complete' } }
+  }
+  if (value?.complete === false) {
+    return {
+      result: null,
+      outcome: {
+        ...outcome,
+        status: 'incomplete',
+        reason: `${phase} reported incomplete: ${value.error ?? 'no reason given'}`,
+      },
+    }
+  }
+  return {
+    result: null,
+    outcome: {
+      ...outcome,
+      status: 'invalid',
+      reason: `${phase} wrote a result for ${value?.phase ?? 'an unknown phase'} without complete:true`,
     },
-  )
-  return result.status ?? 1
+  }
+}
+
+/**
+ * 阶段未完成时，本轮没有完整残差集合，不能因此把上一轮缺陷判成已解决。
+ * 保留上一轮的 resolved / open / repeatCount / nextIdentity，并把本轮已确认的
+ * 残差并入 open；等下一轮阶段完整后再由 applyLoopMemory 推进重复次数。
+ */
+function preserveIncompleteMemory(report, previous) {
+  const memory = previous?.memory
+  if (!memory) return
+  const open = [...(memory.open ?? [])]
+  const known = new Set(open.map(residualKey))
+  for (const item of report.residuals ?? []) {
+    const entry = {
+      stage: item.stage,
+      route: item.route,
+      viewport: item.viewport,
+      ...(item.state ? { state: item.state } : {}),
+      section: item.section,
+      reason: item.reason ?? item.kind,
+      item: item.item,
+    }
+    const key = residualKey(entry)
+    if (known.has(key)) continue
+    known.add(key)
+    open.push(entry)
+  }
+  report.memory = {
+    ...memory,
+    open,
+    resolved: [...(memory.resolved ?? [])],
+    regressions: [...(memory.regressions ?? [])],
+    repeatCount: memory.repeatCount ?? 0,
+    stuck: memory.stuck ?? false,
+    nextIdentity: memory.nextIdentity ?? null,
+  }
+  report.stuck = Boolean(memory.stuck)
 }
 
 function writeLesson(siteId, slug) {
@@ -136,7 +274,9 @@ if (args['self-test']) {
   }
   const passing = {
     complete: true,
-    results: [{ route: 'home', viewport: 'desktop', mode: 'strict', path: '/', pass: true, failures: [] }],
+    results: [
+      { route: 'home', viewport: 'desktop', mode: 'strict', path: '/', pass: true, failures: [] },
+    ],
   }
   const ready = buildOracleReport({
     siteId: 'example',
@@ -181,6 +321,7 @@ if (args['capture-reference'] || args['update-baseline'] || args.accept) {
   console.error('During first-time analysis:')
   console.error(
     '  node tests/parity/visual.mjs --site <site-id> --capture-reference --allow-strict-capture',
+    '  (defaults to profile.targetBaseUrl; --target overrides, --clone-source is only for the local example)',
   )
   console.error('After the live target site changes, compare then accept:')
   console.error('  node scripts/compare-target.mjs --site <site-id>')
@@ -211,6 +352,8 @@ if (!gates.ok) {
     })),
     passed: [],
     residuals: gates.errors.map((item) => ({ phase: 'gates', kind: 'gate', item })),
+    coverage: gates.coverage,
+    components: gates.components,
   })
   console.error('Clone loop stopped before implementation checks:')
   for (const error of gates.errors) console.error(`- ${error}`)
@@ -241,13 +384,15 @@ if (!mocks.ok) {
   process.exit(1)
 }
 
-const measureFile = resolve(repoRoot, 'temp/clone-loop', siteId, 'measure.json')
-const visualFile = resolve(repoRoot, 'temp/clone-loop', siteId, 'visual.json')
+const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`
+const runDir = resolve(repoRoot, 'temp/clone-loop', siteId, 'runs', runId)
+const measureFile = resolve(runDir, 'measure.json')
+const visualFile = resolve(runDir, 'visual.json')
 const previous = readPhase(reportFile)
 const sharedIds = loadSharedComponentIds(siteId)
-runPhase('tests/parity/measure.mjs', siteId, measureFile)
-
-const measure = readPhase(measureFile)
+// 阶段结果本轮独立路径：上一轮遗留的 measure.json / visual.json 不参与裁定。
+const measureRun = runAndReadPhase('measure', 'tests/parity/measure.mjs', siteId, measureFile)
+const measure = measureRun.result
 const tokensFile = resolve(repoRoot, 'fixtures/sites', siteId, 'analysis/tokens.json')
 const tokens = existsSync(tokensFile) ? JSON.parse(readFileSync(tokensFile, 'utf8')) : undefined
 const maintain = checkMaintainability(repoRoot, { tokens })
@@ -274,21 +419,52 @@ for (const result of measure?.results ?? []) {
   }
 }
 const activeStage = earliestStageOf(stageFailures, sharedIds)
-const skippedVisual = Boolean(activeStage && shouldSkipStage(activeStage, STAGES.visual))
-if (skippedVisual) {
-  writeJson(visualFile, {
+const skippedVisual = Boolean(measure && activeStage && shouldSkipStage(activeStage, STAGES.visual))
+let visual = null
+let visualRun = null
+if (!measure) {
+  visualRun = {
+    phase: 'visual',
+    resultFile: visualFile,
+    exitCode: null,
+    signal: null,
+    status: 'not-run',
+    reason: 'measure did not produce a complete result',
+  }
+} else if (skippedVisual) {
+  visual = {
     phase: 'visual',
     siteId,
     complete: true,
     skipped: true,
     reason: activeStage,
     results: [],
-  })
+  }
+  writeJson(visualFile, visual)
+  visualRun = {
+    phase: 'visual',
+    resultFile: visualFile,
+    exitCode: null,
+    signal: null,
+    status: 'skipped',
+    reason: `an earlier stage is still failing: ${activeStage}`,
+  }
 } else {
-  runPhase('tests/parity/visual.mjs', siteId, visualFile)
+  const visualPhase = runAndReadPhase('visual', 'tests/parity/visual.mjs', siteId, visualFile)
+  visual = visualPhase.result
+  visualRun = visualPhase.outcome
 }
 
-const visual = readPhase(visualFile)
+const phaseFailures = []
+if (measureRun.outcome.status !== 'complete') phaseFailures.push(measureRun.outcome)
+if (
+  visualRun.status !== 'complete' &&
+  visualRun.status !== 'skipped' &&
+  visualRun.status !== 'not-run'
+) {
+  phaseFailures.push(visualRun)
+}
+
 const report = buildOracleReport({
   siteId,
   measure,
@@ -299,11 +475,81 @@ const report = buildOracleReport({
   previous,
   skippedVisual,
 })
+if (phaseFailures.length > 0) {
+  // 本轮阶段没跑完，只冻结上一轮记忆，不推进“已解决”或重复次数。
+  preserveIncompleteMemory(report, previous)
+  const [first] = phaseFailures
+  report.complete = false
+  report.phaseFailures = phaseFailures
+  report.incomplete = {
+    phase: first.phase,
+    reason: first.reason,
+    exitCode: first.exitCode,
+    signal: first.signal,
+    resultFile: first.resultFile,
+  }
+  report.stage = first.phase
+  report.brief = [
+    `status=${report.status} stage=${report.stage}`,
+    `incomplete=${first.phase} reason=${first.reason}`,
+  ].join(' ')
+}
+report.coverage = gates.coverage
+const manifestRunId = `clone-loop-${siteId}-${runId}`
+const manifestRelative = `temp/runs/${manifestRunId}/manifest.json`
+report.manifest = manifestRelative
 writeJson(reportFile, report)
 if (report.memory) writeLoopMemory(repoRoot, siteId, report.memory)
 
+const git = (() => {
+  try {
+    return {
+      commit: execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      }).trim(),
+      dirty:
+        execFileSync('git', ['status', '--porcelain'], {
+          cwd: repoRoot,
+          encoding: 'utf8',
+        }).trim().length > 0,
+    }
+  } catch {
+    return { commit: null, dirty: null }
+  }
+})()
+const inputCandidates = [
+  `tests/parity/profiles/${siteId}.json`,
+  `fixtures/sites/${siteId}/structure.json`,
+  `fixtures/sites/${siteId}/sections.json`,
+  `fixtures/sites/${siteId}/analysis/tokens.json`,
+  `fixtures/sites/${siteId}/components.json`,
+].filter((file) => existsSync(resolve(repoRoot, file)))
+const outputCandidates = [
+  reportFile,
+  measureFile,
+  visualFile,
+  resolve(repoRoot, 'temp/clone-loop', siteId, 'maintain.json'),
+]
+  .filter((file) => existsSync(file))
+  .map((file) => relative(repoRoot, file))
+writeRunManifest({
+  root: repoRoot,
+  runId: manifestRunId,
+  task: `CLONE-${siteId}`,
+  command: `node scripts/clone-loop.mjs --site ${siteId}`,
+  exitCode: exitCodeFor(report.status),
+  commit: git.commit,
+  dirty: git.dirty,
+  inputs: inputCandidates,
+  outputs: outputCandidates,
+})
+
 if (report.status === STATUS.incomplete) {
-  console.error('Clone loop did not finish the current stage or maintainability. See the messages above.')
+  console.error(
+    'Clone loop did not finish the current stage or maintainability. See the messages above.',
+  )
+  if (report.incomplete) console.error(`${report.incomplete.phase}: ${report.incomplete.reason}`)
   console.error(`partial report: ${reportFile}`)
   process.exit(1)
 }
@@ -312,7 +558,9 @@ console.log(`Oracle status: ${report.status}`)
 if (report.brief) console.error(report.brief)
 else if (report.next?.repair) console.error(report.next.repair)
 if (report.stuck) {
-  console.error('The same next failed repeatedly. Stop and run recap. Do not keep retrying this item.')
+  console.error(
+    'The same next failed repeatedly. Stop and run recap. Do not keep retrying this item.',
+  )
   console.error('  node scripts/recap-daily.mjs')
 }
 

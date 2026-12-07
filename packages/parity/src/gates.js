@@ -1,7 +1,15 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { readApiMocksDecision } from './api-capture.js'
+import {
+  evaluateComponentInventory,
+  notRequiredComponentInventory,
+  readComponentInventory,
+} from './components.js'
 import { assertSiteId, repoRoot } from './paths.js'
+import { loadProfile } from './profile.js'
+import { evaluateRouteCoverage, readRouteInventory } from './routes.js'
+import { auditRuntimeClosure } from './runtime-closure.js'
 
 const ANALYSIS_FILES = [
   'analysis/overview.md',
@@ -58,7 +66,6 @@ function nonEmpty(file) {
   return statSync(file).size > 0
 }
 
-
 const SHARED_NONE = /shared-components:\s*none\b/i
 const SHARED_PENDING = /shared-components:\s*pending\b/i
 const SHARED_HEADING = /^#{1,3}\s*(shared(?:\s+components?)?|共用(?:组件)?|共享(?:组件)?)\s*$/im
@@ -100,7 +107,9 @@ export function checkComponentsDocument(markdown) {
   }
   const body = shared || text
   if (!COMPONENT_TOKEN.test(body)) {
-    errors.push('The Shared section must name at least one component (a data-component or kebab-case id).')
+    errors.push(
+      'The Shared section must name at least one component (a data-component or kebab-case id).',
+    )
   }
   if (!ROUTE_TOKEN.test(body) && !/routes?/i.test(body)) {
     errors.push('Shared components must record the routes they appear on.')
@@ -128,7 +137,10 @@ export function parseSharedComponentIds(markdown) {
     const value = list[1].trim()
     if (!/^(none|pending)$/i.test(value)) {
       return uniqueIds(
-        value.split(/[,，]/).map((item) => item.trim().replace(/^[`'"]+|[`'"]+$/g, '')).filter(Boolean),
+        value
+          .split(/[,，]/)
+          .map((item) => item.trim().replace(/^[`'"]+|[`'"]+$/g, ''))
+          .filter(Boolean),
       )
     }
   }
@@ -167,7 +179,212 @@ export function checkApiMocksDocument(siteId, siteRoot) {
   return errors
 }
 
-export function checkGates(siteId, root = repoRoot) {
+function readJsonIfPresent(file) {
+  if (!existsSync(file)) return null
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function notRequiredCoverage() {
+  return {
+    status: 'not-required',
+    required: false,
+    applies: false,
+    inventory: null,
+    target: null,
+    complete: null,
+    discovered: [],
+    accepted: [],
+    uncovered: [],
+    missing: [],
+    unverified: [],
+    profileUnverified: [],
+    notFetched: [],
+    excludedNotFetched: [],
+    excluded: [],
+    illegalExclusions: [],
+    exclusionErrors: [],
+    incomplete: [],
+    unchecked: [],
+    sitemap: null,
+    targetMismatch: null,
+  }
+}
+
+/**
+ * 旧站点没有 routes.json 时保持兼容；一旦 profile 要求或清单已存在，
+ * 就用当前 profile 复算覆盖，并和 check-gates / clone-loop 共用同一份裁定。
+ */
+function routeCoverageGate(siteId, root, errors) {
+  const inventory = readRouteInventory(siteId, root)
+  const profileFile = resolve(root, 'tests/parity/profiles', `${siteId}.json`)
+  const rawProfile = readJsonIfPresent(profileFile)
+  const required = rawProfile?.routeInventory === 'required'
+  if (!inventory.found && !required) return notRequiredCoverage()
+
+  const inventoryRelative = `fixtures/sites/${siteId}/routes.json`
+  if (inventory.error) {
+    errors.push(`Route inventory ${inventoryRelative} is not valid JSON. ${inventory.error}`)
+    return {
+      ...notRequiredCoverage(),
+      status: 'invalid',
+      required,
+      applies: true,
+      inventory: inventoryRelative,
+    }
+  }
+
+  let profile
+  try {
+    profile = loadProfile(siteId, root)
+  } catch (error) {
+    errors.push(`Route coverage needs a valid parity profile. ${error.message}`)
+    return {
+      ...notRequiredCoverage(),
+      status: 'invalid',
+      required,
+      applies: true,
+      inventory: inventory.found ? inventoryRelative : null,
+    }
+  }
+
+  const result = evaluateRouteCoverage({
+    profile,
+    inventory: inventory.found ? inventory.value : null,
+    inventoryFile: inventoryRelative,
+  })
+  errors.push(...result.errors)
+  return result.coverage
+}
+
+/**
+ * 清单存在或 profile 要求 componentInventory 时，用当前 structure.json 复算消费者，
+ * 并从路由入口跟随 include，确认声明的消费者真的引用同一份 partial。
+ */
+function componentInventoryGate(siteId, root, errors, { analysisOnly = false } = {}) {
+  const inventory = readComponentInventory(siteId, root)
+  const profileFile = resolve(root, 'tests/parity/profiles', `${siteId}.json`)
+  const rawProfile = readJsonIfPresent(profileFile)
+  const required = rawProfile?.componentInventory === 'required'
+  if (!inventory.found && !required) return notRequiredComponentInventory(analysisOnly)
+
+  const inventoryRelative = `fixtures/sites/${siteId}/components.json`
+  if (inventory.error) {
+    errors.push(`Component inventory ${inventoryRelative} is not valid JSON. ${inventory.error}`)
+    return {
+      ...notRequiredComponentInventory(analysisOnly),
+      status: 'invalid',
+      required,
+      applies: true,
+      inventory: inventoryRelative,
+    }
+  }
+
+  let profile
+  try {
+    profile = loadProfile(siteId, root)
+  } catch (error) {
+    errors.push(`Component inventory needs a valid parity profile. ${error.message}`)
+    return {
+      ...notRequiredComponentInventory(analysisOnly),
+      status: 'invalid',
+      required,
+      applies: true,
+      inventory: inventory.found ? inventoryRelative : null,
+    }
+  }
+
+  const result = evaluateComponentInventory({
+    siteId,
+    root,
+    profile,
+    inventory: inventory.found ? inventory.value : null,
+    inventoryFile: inventory.found ? inventoryRelative : null,
+    analysisOnly,
+  })
+  errors.push(...result.errors)
+  return result.components
+}
+
+function hydrationGate(profile, siteRoot, errors) {
+  if (!profile?.targetBaseUrl) return null
+  if (profile.hydrationPolicy === 'off') return { status: 'off' }
+  const file = resolve(siteRoot, 'hydration.json')
+  if (!nonEmpty(file)) {
+    errors.push(
+      `Hydration evidence is required: fixtures/sites/${profile.siteId}/hydration.json is missing. Run node scripts/check-hydration.mjs --site ${profile.siteId}.`,
+    )
+    return { status: 'missing' }
+  }
+  try {
+    const evidence = JSON.parse(readFileSync(file, 'utf8'))
+    const required = (evidence.routes ?? []).filter((route) => route.required === true)
+    const strictRequired = required.filter((route) => {
+      const configured = profile.routes.find((item) => item.name === route.route)
+      return configured?.mode !== 'adapt'
+    })
+    if (strictRequired.length > 0) {
+      errors.push(
+        `Hydration is required for strict route(s): ${strictRequired.map((route) => route.route).join(', ')}. Keep the framework runtime or mark the route adapt; static DOM cannot pass strict.`,
+      )
+    }
+    return {
+      status: required.length ? 'required' : 'static',
+      required: required.map((route) => route.route),
+      strictRequired: strictRequired.map((route) => route.route),
+    }
+  } catch (error) {
+    errors.push(`hydration.json is not valid JSON. ${error.message}`)
+    return { status: 'invalid' }
+  }
+}
+
+function runtimeClosureGate(profile, root, errors) {
+  if (!profile?.targetBaseUrl) return null
+  const webRoot = resolve(root, 'apps/web')
+  if (!existsSync(webRoot)) return { status: 'skipped', reason: 'apps/web is absent' }
+  const files = []
+  const skip = new Set(['node_modules', 'dist', '.git', 'temp'])
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      if (skip.has(name)) continue
+      const file = resolve(dir, name)
+      const stat = statSync(file)
+      if (stat.isDirectory()) {
+        walk(file)
+        continue
+      }
+      const kind = name.endsWith('.html')
+        ? 'html'
+        : name.endsWith('.css')
+          ? 'css'
+          : name.endsWith('.js')
+            ? 'js'
+            : null
+      if (kind) files.push({ file, kind, content: readFileSync(file, 'utf8') })
+    }
+  }
+  walk(webRoot)
+  const result = auditRuntimeClosure({
+    files,
+    targetOrigin: profile.targetBaseUrl,
+    base: profile.baseUrl,
+  })
+  if (!result.ok) {
+    errors.push(
+      `Runtime closure has ${result.findings.length} target hotlink(s): ${result.findings
+        .slice(0, 5)
+        .map((item) => item.url)
+        .join(', ')}`,
+    )
+  }
+  return result
+}
+
+export function checkGates(siteId, root = repoRoot, { analysisOnly = false } = {}) {
   assertSiteId(siteId)
   const errors = []
   const siteRoot = resolve(root, 'fixtures/sites', siteId)
@@ -204,6 +421,19 @@ export function checkGates(siteId, root = repoRoot) {
 
   errors.push(...checkApiMocksDocument(siteId, siteRoot))
 
+  const coverage = routeCoverageGate(siteId, root, errors)
+  const components = componentInventoryGate(siteId, root, errors, { analysisOnly })
+  let profile = null
+  if (siteRoot) {
+    try {
+      profile = loadProfile(siteId, root)
+    } catch {
+      profile = null
+    }
+  }
+  const hydration = hydrationGate(profile, siteRoot, errors)
+  const runtimeClosure = runtimeClosureGate(profile, root, errors)
+
   const trapsFile = resolve(root, 'docs/experience/traps.md')
   if (!nonEmpty(trapsFile)) errors.push('Missing docs/experience/traps.md.')
 
@@ -235,5 +465,5 @@ export function checkGates(siteId, root = repoRoot) {
     }
   }
 
-  return { ok: errors.length === 0, errors }
+  return { ok: errors.length === 0, errors, coverage, components, hydration, runtimeClosure }
 }

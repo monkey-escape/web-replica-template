@@ -6,7 +6,6 @@ function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-
 export function requiredViewports(profile) {
   return profile.viewports
 }
@@ -91,6 +90,24 @@ export function loadProfile(siteId, root = repoRoot) {
       throw new Error(`Profile ${siteId} targetBaseUrl must not include credentials.`)
     }
     profile.targetBaseUrl = target.origin
+  }
+
+  if (
+    profile.trailingSlash != null &&
+    !['preserve', 'strip', 'add'].includes(profile.trailingSlash)
+  ) {
+    throw new Error(`Profile ${siteId} trailingSlash must be preserve, strip, or add.`)
+  }
+
+  for (const key of ['targetBasePath', 'cloneBasePath']) {
+    if (profile[key] == null) continue
+    if (typeof profile[key] !== 'string' || !profile[key].startsWith('/')) {
+      throw new Error(`Profile ${siteId} ${key} must start with "/".`)
+    }
+    if (profile[key].includes('?') || profile[key].includes('#') || profile[key].includes('://')) {
+      throw new Error(`Profile ${siteId} ${key} must be a path prefix, not a URL or query.`)
+    }
+    profile[key] = profile[key].replace(/\/+$/, '') || '/'
   }
 
   for (const route of profile.routes) {
