@@ -1,5 +1,6 @@
 import { parseArgs } from '@replica/parity/args'
 import { checkGates } from '@replica/parity/gates'
+import { hasTemplateExampleApp } from '@replica/parity/paths'
 
 function help() {
   console.log(`Usage:
@@ -35,17 +36,23 @@ if (args['self-test']) {
   if (!text.includes('--site') || !text.includes('clone-loop')) {
     throw new Error('help text must mention --site and clone-loop')
   }
-  const example = checkGates('example')
-  if (!example.ok) {
-    console.error(example.errors.join('\n'))
-    throw new Error('example must still pass checkGates')
-  }
-  if (!['ok', 'not-required'].includes(example.components?.status)) {
-    throw new Error('example must keep a usable component gate result')
-  }
-  const analysisOnly = checkGates('example', undefined, { analysisOnly: true })
-  if (!analysisOnly.ok || analysisOnly.components?.analysisOnly !== true) {
-    throw new Error('analysis-only mode must preserve the analysis gate')
+  if (hasTemplateExampleApp()) {
+    const example = checkGates('example')
+    if (!example.ok) {
+      console.error(example.errors.join('\n'))
+      throw new Error('example must still pass checkGates')
+    }
+    if (!['ok', 'not-required'].includes(example.components?.status)) {
+      throw new Error('example must keep a usable component gate result')
+    }
+    const analysisOnly = checkGates('example', undefined, { analysisOnly: true })
+    if (!analysisOnly.ok || analysisOnly.components?.analysisOnly !== true) {
+      throw new Error('analysis-only mode must preserve the analysis gate')
+    }
+  } else {
+    console.log(
+      'check-gates self-test skipped the example fixture (apps/web is a site implementation)',
+    )
   }
   console.log('check-gates self-test passed')
   process.exit(0)

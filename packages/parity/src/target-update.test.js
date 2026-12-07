@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { PNG } from 'pngjs'
 import { checkGates } from './gates.js'
-import { repoRoot } from './paths.js'
+import { hasTemplateExampleApp, repoRoot } from './paths.js'
 import {
   acceptTargetUpdate,
   compareSnapshots,
@@ -250,7 +250,16 @@ test('identical snapshots are unchanged and ignore volatile style fields', () =>
   rmSync(root, { recursive: true, force: true })
 })
 
-test('the example fixture still clears the analysis gates', () => {
-  const result = checkGates('example', repoRoot)
-  assert.deepEqual(result.errors, [], result.errors.join('\n'))
-})
+// 与 gates.test.js 同一约定：apps/web 被站点实现替换后，示例 fixture 不再是活动站点。
+test(
+  'the example fixture still clears the analysis gates',
+  {
+    skip: hasTemplateExampleApp()
+      ? false
+      : 'apps/web is a site implementation, not the template example',
+  },
+  () => {
+    const result = checkGates('example', repoRoot)
+    assert.deepEqual(result.errors, [], result.errors.join('\n'))
+  },
+)

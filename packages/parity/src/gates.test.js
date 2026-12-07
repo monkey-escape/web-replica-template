@@ -10,7 +10,7 @@ import {
   nextTrapId,
   parseSharedComponentIds,
 } from './gates.js'
-import { repoRoot } from './paths.js'
+import { hasTemplateExampleApp, repoRoot } from './paths.js'
 
 const store = `
 # Traps
@@ -100,10 +100,19 @@ surfaces: [visual]
   assert.deepEqual(activeTrapIds(markdown), ['trap-0004'])
 })
 
-test('the example fixture clears the gates', () => {
-  const result = checkGates('example', repoRoot)
-  assert.deepEqual(result.errors, [], result.errors.join('\n'))
-})
+// 实现仓库会把 apps/web 换成目标站点，模板示例 fixture 不再可构建，跳过示例断言。
+test(
+  'the example fixture clears the gates',
+  {
+    skip: hasTemplateExampleApp()
+      ? false
+      : 'apps/web is a site implementation, not the template example',
+  },
+  () => {
+    const result = checkGates('example', repoRoot)
+    assert.deepEqual(result.errors, [], result.errors.join('\n'))
+  },
+)
 
 test('a site without a trap check is refused', () => {
   const root = mkdtempSync(join(tmpdir(), 'gates-'))

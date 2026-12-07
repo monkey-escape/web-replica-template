@@ -7,7 +7,7 @@ import { checkGates, nextTrapId } from '@replica/parity/gates'
 import { checkMaintainability } from '@replica/parity/maintain'
 import { checkLocalMockApi } from '@replica/parity/mock-health'
 import { buildOracleReport, exitCodeFor, STATUS } from '@replica/parity/oracle'
-import { repoRoot } from '@replica/parity/paths'
+import { hasTemplateExampleApp, repoRoot } from '@replica/parity/paths'
 import { writeJson } from '@replica/parity/report'
 import {
   earliestStageOf,
@@ -259,10 +259,13 @@ if (args.help) {
 }
 
 if (args['self-test']) {
-  const gates = checkGates('example')
-  if (!gates.ok) {
-    console.error(gates.errors.join('\n'))
-    process.exit(1)
+  // 实现仓库的 apps/web 是目标站点，模板示例 fixture 不再适用；只跳过示例门禁断言。
+  if (hasTemplateExampleApp()) {
+    const gates = checkGates('example')
+    if (!gates.ok) {
+      console.error(gates.errors.join('\n'))
+      process.exit(1)
+    }
   }
   // 自检只查当前 apps/web 是否可读、有没有热链。token 复用要等真实循环用该站点自己的 tokens.json，
   // 否则下游克隆里的 apps/web 会和 example 的调色板对不上。
