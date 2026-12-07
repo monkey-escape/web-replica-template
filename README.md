@@ -4,6 +4,8 @@ Reusable 1:1 website clone template: Vite+ frontend, Hono API, a Playwright pari
 
 下一个站点克隆从这里复制或 fork，而不是从零搭工具链。模板只提供方法和可运行的骨架。它不包含任何真实店铺、真实账号，或从其他网站复制来的内容。
 
+维护上游模板时，先看 [双 Agent 协作流程](docs/agent-workflow.md) 和 [架构与契约](ARCHITECTURE.md)。用 dsh 执行下游站点复刻时，从 [复刻手册](docs/playbook.md) 开始。
+
 建议的 GitHub 仓库描述：
 
 > Reusable 1:1 website clone template: Vite+, Hono, parity loop, and an experience store.
@@ -24,7 +26,7 @@ cp .env.example .env
 pnpm browsers
 ```
 
-然后按 `docs/playbook.md` 做：分析目标站（含共用组件和 API mock 决定，见 `docs/api-mocks.md`）、核对 `docs/experience/traps.md`、先实现共用组件再拼页面、跑 parity 循环、把教训写回经验库、当天复盘。目标站后来改版时走 `docs/target-update.md`（先 `compare-target`，再 `--accept`，再测差值），这和把本模板当 `upstream` 做 `git fetch` 不是同一件事。路由是 strict 还是 adapt，看 `docs/adapt.md`。给 AI 的常驻说明在 `AGENTS.md`。
+五步的输入、命令、产物、通过条件和停止条件以 [`docs/playbook.md` 的五步表](docs/playbook.md#复刻方法的五步) 为准；本页只讲环境和 Harness。按它做：分析目标站（含共用组件和 API mock 决定，见 `docs/api-mocks.md`）、核对 `docs/experience/traps.md`、先实现共用组件再拼页面、跑 parity 循环、把教训写回经验库、当天复盘。目标站后来改版时走 `docs/target-update.md`（先 `compare-target`，再 `--accept`，再测差值），这和把本模板当 `upstream` 做 `git fetch` 不是同一件事。路由是 strict 还是 adapt，看 `docs/adapt.md`。给 AI 的常驻说明在 `AGENTS.md`。
 
 `.env.example` 里的 `DATABASE_URL` 和 `REDIS_URL` 是占位符。API 不会连接 Postgres 或 Redis。不要把真实密码写进仓库。
 
@@ -40,7 +42,7 @@ pnpm browsers
 dsh plugin --profile <profile> add ./harness/dsh-web-replica
 ```
 
-然后启动这个 profile，在 preset 名单里选 **1:1 website replica**（id `web-replica`）。新会话才会用上刚装的 preset。这个 preset 只有这一项，不会另起一套方法：persona 写明阶段顺序和硬约束，skills 给出命令，`replica_check_gates` / `replica_capture_sections` / `replica_capture_api` / `replica_compare_target` / `replica_clone_loop` 是同一批仓库脚本的官方工具包装。仍可用 bash / fs / web 直接跑这些脚本。顺序是：先分析（共用组件、API mock、媒体和样式）并通过 `check-gates`，先实现共用组件再拼页面，再用 `clone-loop` 只修 `report.next`，绿了写教训，当天用 `node scripts/recap-daily.mjs` 复盘。目标站改版走 `docs/target-update.md`。详见 `harness/dsh-web-replica/README.md`。
+然后启动这个 profile，在 preset 名单里选 **1:1 website replica**（id `web-replica`）。新会话才会用上刚装的 preset。这个 preset 只有这一项，不会另起一套方法：persona 写明阶段顺序和硬约束，skills 给出命令，`replica_check_gates` / `replica_capture_sections` / `replica_capture_api` / `replica_compare_target` / `replica_clone_loop` 是同一批仓库脚本的官方工具包装。仍可用 bash / fs / web 直接跑这些脚本。顺序是：先分析（共用组件、API mock、媒体和样式）并通过 `check-gates --analysis-only`，先实现共用组件再拼页面，拼装后跑默认 `check-gates` 验证实际 partial 引用，再用 `clone-loop` 只修 `report.next`，绿了写教训，当天用 `node scripts/recap-daily.mjs` 复盘。目标站改版走 `docs/target-update.md`。详见 `harness/dsh-web-replica/README.md`。
 
 `engines.dsh` 写成 `>=0.2.3-alpha.1 <0.3.0`，对齐写这份组合包时的 Harness `0.2.3-alpha.1`。子插件（persona、文件、shell、skill）由正在运行的 `dsh` 解析，不写进本仓库的依赖。
 
@@ -74,17 +76,25 @@ git rebase upstream/main
 
 ## 命令
 
+任务状态见 [`docs/tasks/INDEX.md`](docs/tasks/INDEX.md)，测试与任务产物规则见 [`docs/artifacts.md`](docs/artifacts.md)。
+
 | 命令                                           | 作用                                                           |
 | ---------------------------------------------- | -------------------------------------------------------------- |
 | `pnpm dev:web`                                 | Vite+ 开发服务器，`http://127.0.0.1:5173`，代理 `/api` 和 `/media` |
 | `pnpm dev:api`                                 | 先打包 `@replica/shared`，再启动 Hono，`http://127.0.0.1:3000`；本地 `/media` 从 fixtures 提供 |
 | `pnpm build`                                   | 打包共享库、API 和前端                                         |
-| `pnpm test`                                    | 比较函数、门禁和两个脚本的自检，不需要浏览器                   |
+| `pnpm test`                                    | 比较函数、门禁、路由发现和 CLI 自检；测试不依赖浏览器，装了 Chromium 时额外覆盖执行轮 |
 | `pnpm browsers`                                | 安装 Playwright 的 Chromium                                    |
 | `pnpm check`                                   | Vite+ 的格式、lint 和类型检查                                  |
 | `node scripts/capture-assets.mjs --site <site-id>` | 按 manifest 把公开资源下到 `fixtures/sites/<site-id>/assets/` |
+| `node scripts/discover-routes.mjs --site <site-id>` | 公开同源路由发现（robots、sitemap、链接、脚本路由表、浏览器轮），写 `fixtures/sites/<site-id>/routes.json` |
+| `node scripts/check-gates.mjs --site <site-id>` | 分析门禁、路由覆盖与组件实际引用；`confidence` 为 `limited` 时失败 |
+| `node scripts/check-contract.mjs --site <site-id>` | 目标/克隆双跑 HTTP 合约：状态、最终路径、content-type |
 | `node scripts/clone-loop.mjs --site <site-id>` | Oracle 循环：测量、区块打分、可维护性；只指出下一刀。见 `docs/oracle.md` |
 | `node scripts/recap-daily.mjs`                 | 用当天提交和完整日志写 `docs/recap/`                           |
+| `node scripts/audit-artifacts.mjs`             | 按 evidence / log / workspace / cache / secret-risk 审计 `temp/`；`--apply-clean` 只删缓存 |
+| `node scripts/run-manifest.mjs`                | 为一次运行写 `temp/runs/<run-id>/manifest.json`，记录 commit、命令和输入/输出哈希 |
+| `node scripts/replay-sites.mjs --manifest <file>` | 按清单跑真实站公开发现，核对 complete / confidence / 路由覆盖 |
 
 测量 example 骨架前，需要两个开发服务器，以及按 `fixtures/sites/example/analysis/screenshots/README.md` 在本机生成桌面 1440 和手机 390 的参考图。参考图依赖系统字体，所以不提交。静态资源走 `/media/<site-id>/<key>`，见 `docs/media.md`。
 

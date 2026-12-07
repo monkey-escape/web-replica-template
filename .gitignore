@@ -22,3 +22,14 @@ test-results/
 coverage/
 
 .DS_Store
+
+# 本地真实站 replay 清单；只提交 sites.example.json
+tests/replay/sites.json
+
+# 本地真实样本站档案；只提交 example。样本用于验证工具链，不进公开模板。
+fixtures/sites/aos-demo/
+fixtures/sites/scrollreveal/
+tests/parity/profiles/aos-demo.json
+tests/parity/profiles/scrollreveal.json
+apps/web/aos/
+apps/web/sr/

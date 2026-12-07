@@ -1,0 +1,26 @@
+# web-replica-template
+
+Purpose: build and verify 1:1 website clones. Public, read-only target analysis.
+
+Start:
+- AGENTS.md — repository rules
+- docs/playbook.md — five-step method and gates
+- docs/artifacts.md — evidence, manifests, cleanup
+- docs/tasks/INDEX.md — task status
+
+Core commands:
+- node scripts/discover-routes.mjs --site <site-id>
+- node scripts/check-gates.mjs --site <site-id>
+- node scripts/check-contract.mjs --site <site-id>
+- node scripts/capture-sections.mjs --site <site-id> --from-target
+- node scripts/capture-assets.mjs --site <site-id>
+- node scripts/capture-api.mjs --site <site-id>
+- node scripts/clone-loop.mjs --site <site-id>
+
+Acceptance:
+- route inventory complete=true, confidence=verified, viewports incomplete empty
+- check-gates passes
+- check-contract passes
+- clone-loop status=ready_for_review (exit 0) or honest failed_with_residuals (exit 4)
+
+Do not log in, submit forms, request /api/ or /requisition, hotlink target assets, or commit temp/.

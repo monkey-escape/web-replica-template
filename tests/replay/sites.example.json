@@ -1,0 +1,68 @@
+{
+  "sites": [
+    {
+      "siteId": "northwind",
+      "target": "https://www.example.com",
+      "maxPages": 50,
+      "maxDepth": 3,
+      "expect": {
+        "complete": true,
+        "confidence": "verified",
+        "minRoutes": 5,
+        "requiredPaths": ["/"]
+      }
+    },
+    {
+      "siteId": "aos-demo",
+      "target": "https://michalsnik.github.io/aos/",
+      "maxPages": 20,
+      "maxDepth": 2,
+      "expect": {
+        "complete": true,
+        "confidence": "verified",
+        "minRoutes": 1,
+        "requiredPaths": ["/"],
+        "hydration": "static"
+      }
+    },
+    {
+      "siteId": "animate-style",
+      "target": "https://animate.style",
+      "maxPages": 20,
+      "maxDepth": 2,
+      "expect": {
+        "complete": true,
+        "confidence": "verified",
+        "minRoutes": 1,
+        "requiredPaths": ["/"],
+        "hydration": "static"
+      }
+    },
+    {
+      "siteId": "scrollreveal",
+      "target": "https://scrollrevealjs.org",
+      "maxPages": 20,
+      "maxDepth": 2,
+      "expect": {
+        "complete": true,
+        "confidence": "verified",
+        "minRoutes": 1,
+        "requiredPaths": ["/"],
+        "hydration": "static"
+      }
+    },
+    {
+      "siteId": "spa-sample",
+      "target": "https://spa.example.com",
+      "maxPages": 30,
+      "maxDepth": 2,
+      "expect": {
+        "complete": true,
+        "confidence": "verified",
+        "minRoutes": 2,
+        "requiredPaths": ["/"],
+        "hydration": "required"
+      }
+    }
+  ]
+}
