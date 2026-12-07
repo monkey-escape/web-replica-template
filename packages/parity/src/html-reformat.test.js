@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { reformatHtml } from './html-reformat.js'
@@ -28,11 +27,21 @@ test('reformatHtml never touches pre/textarea content', () => {
 })
 
 test('reformatHtml drops the average line length of minified shells', () => {
-  const source = readFileSync('temp/sample-clone/scrollreveal/index.html', 'utf8')
+  // 压缩产物的形态：所有块挤在一行。用生成器构造，不依赖 gitignored 的 temp 产物，
+  // 保证测试在 fresh clone 上也能跑（提交态必须自洽）。
+  const columns = Array.from(
+    { length: 12 },
+    (_, index) =>
+      `<div class="demo__column"><div class="demo__bar demo__bar-${index}"><span>bar ${index}</span></div></div>`,
+  ).join('')
+  const source = `<!DOCTYPE html><html><head><style>.demo{display:flex}</style></head><body><div class="demo">${columns}<div class="signature"><span>Made with</span><span>love</span></div></div></body></html>`
+  const sourceLines = source.split('\n').filter((line) => line.trim().length > 0)
+  const sourceAverage = sourceLines.reduce((sum, line) => sum + line.length, 0) / sourceLines.length
+  assert.ok(sourceAverage > 240, 'fixture must start as a long minified line')
   const result = reformatHtml(source)
   const lines = result.html.split('\n').filter((line) => line.trim().length > 0)
   const average = lines.reduce((sum, line) => sum + line.length, 0) / lines.length
-  assert.ok(result.breaks > 50, `expected many breaks, got ${result.breaks}`)
+  assert.ok(result.breaks > 20, `expected many breaks, got ${result.breaks}`)
   assert.ok(average < 240, `expected average line length below 240, got ${Math.round(average)}`)
   assert.equal(compact(result.html), compact(source))
 })
