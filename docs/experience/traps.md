@@ -213,3 +213,63 @@ avoid: JS 生命周期站（滚动动画、代码高亮、框架 hydration）用
 first_seen: 2026-11-28
 source_lesson: docs/experience/lessons/2026-11-28-scrollreveal-fixed-boxes-live-counter-and-raw-first.md
 regression_tests: manual: 生命周期站的克隆入口 0 个 data-sr-id/hljs 终态标记，load-hidden 等前置类完整
+
+id: trap-0020
+status: active
+surfaces: [screenshot, capture, slow-network, background-image]
+symptom: 目标与克隆 DOM/CSS/图片字节一致，但某些区块的像素残差集中在 CSS 背景图区域，且基线里图片只画了一部分（半解码）；跨轮次稳定复现。
+cause: load 事件只保证资源下载完成，不保证大图解码与合成完成；慢站大图（实测 11.5MB PNG / 55s load）在截图时仍处于半绘制状态。waitForImages 只覆盖 <img>，覆盖不到 background-image。
+avoid: 慢站采集在 load 之后加绘制稳定等待（双 rAF + 2s settle）；不要用 Image#decode() 预热背景图——会与页面自身缓存竞争，慢站上更差。基线疑似半解码时，用探针在 load 后再等数秒截图对照，确认后再重采基线（仍在分析阶段）。
+first_seen: 2026-12-07
+source_lesson: docs/experience/lessons/2026-12-07-slow-images-paint-settle-and-attachment-links.md
+regression_tests: manual: 慢站基线在背景图区块与克隆逐像素一致
+
+id: trap-0021
+status: active
+surfaces: [discovery, browser-pass, attachment]
+symptom: 发现结果置信度 limited（browser-page-errors / viewport-incomplete），但失败页是一个 PDF/文档附件；浏览器轮出现 "Download is starting"。
+cause: 首页链接里的附件（PDF/Office/压缩包）被当作页面文档进入浏览器轮；对附件 page.goto 会触发下载并报错，拖垮视口置信度。
+avoid: 在发现器的统一注册点（ensureRoute）拒绝资源/附件扩展名；浏览器 DOM 链接来源也要经过同一过滤，不能只在 HTML 链接提取处挡。
+first_seen: 2026-12-07
+source_lesson: docs/experience/lessons/2026-12-07-slow-images-paint-settle-and-attachment-links.md
+regression_tests: packages/parity/src/route-sources.test.js（附件链接过滤）；manual: 含 PDF 链接的站点发现应为 verified 且附件不出现在路由清单
+
+id: trap-0022
+status: active
+surfaces: [vue, spa, css, vendor, swiper, route-css]
+symptom: SPA 化后某个使用第三方组件的页面尺寸/高度异常，但该页 CSS 集合与目标一致；检查发现另一页面的专用 vendor 样式表里有通用选择器（如容器 height:40vw）在生效。
+cause: 为了消除路由切换空白帧而静态导入所有页面组件时，每个页面模块 import 的 CSS 都会被打包成全局样式；页面专用样式表里的通用选择器因此对全站生效。
+avoid: 页面专用 vendor CSS 用 ?raw 取文本、按路由注入 <style> 并在切换时移除；保持与目标站 head 相同的注入顺序。只有规则只作用于自身组件且不跨页的 vendor CSS 才保持全局。
+first_seen: 2026-12-07
+source_lesson: docs/experience/lessons/2026-12-07-vue-spa-route-css-isolation.md
+regression_tests: manual: SPA 多页静态导入时，非本页 vendor 通用选择器不影响其他路由
+
+id: trap-0023
+status: active
+surfaces: [vue, spa, css, scoped, leakage]
+symptom: 某个列表/表格页面比目标高固定像素（如每行多 1px），逐元素对比发现字体或间距被另一页面 SFC 的 <style> 改写；目标站只在那个页面加载这段页面级样式。
+cause: SFC 的 <style> 默认全局，且静态导入所有页面后多个页面样式同时生效、重复叠加。
+avoid: 页面私有规则用 <style scoped> 或并入按路由注入的页面样式；不要依赖裸 <style> 做页面隔离。
+first_seen: 2026-12-07
+source_lesson: docs/experience/lessons/2026-12-07-vue-spa-route-css-isolation.md
+regression_tests: manual: 页面 SFC 私有规则不泄漏到使用相同选择器的其他页面
+
+id: trap-0024
+status: active
+surfaces: [vue, whitespace, inline, font-rendering, pixel-diff]
+symptom: 多个页面在同一共享区块（页头/页脚）稳定出现十几个像素残差，位置固定在少数几个字形边缘；桌面为 0 或更小，移动端明显；元素 rect 一致，像亚像素相位差。
+cause: 目标 HTML 中内联元素之间的换行缩进空白在浏览器里跨内联边界折叠；模板编译器 condense 删除含换行的元素间空白节点后，文本自身的行首空白变成盒内空格，空白归属改变，整行文字亚像素平移。
+avoid: 对目标站依赖「盒外折叠空格」的内联排版，在元素间补显式 &#32;，再逐字符比对 getBoundingClientRect 确认归属一致。
+first_seen: 2026-12-07
+source_lesson: docs/experience/lessons/2026-12-07-vue-spa-route-css-isolation.md
+regression_tests: manual: 共享页脚内联行在 390 视口逐字符位置与目标一致（0 阈值）
+
+id: trap-0025
+status: active
+surfaces: [map, third-party, live-data, capture, strict]
+symptom: 地图页面某一次 strict 比较出现整块矩形空白差异（约占地图面积一截），单独重采同一路由为 0。
+cause: 第三方地图瓦片异步创建与重试，采集等待只覆盖截图时已存在的 <img>；单张瓦片请求失败或未就绪就会留白。
+avoid: 遇到整块地图空白先单独重采复核，确认是瓦片丢载而不是样式回归；不要把活地图的偶发丢载当作页面问题去改 DOM/CSS。
+first_seen: 2026-12-07
+source_lesson: docs/experience/lessons/2026-12-07-vue-spa-route-css-isolation.md
+regression_tests: manual: 地图路由首采出现大块空白时，重采可恢复为 0 残差
