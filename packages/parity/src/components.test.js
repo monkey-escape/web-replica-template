@@ -457,7 +457,7 @@ test('route paths map to multi-page HTML entries', () => {
   assert.equal(routeEntryFile('/', webRoot).file, '/tmp/example/apps/web/index.html')
   assert.equal(routeEntryFile('/atlas/', webRoot).file, '/tmp/example/apps/web/atlas/index.html')
   assert.equal(routeEntryFile('/atlas', webRoot).file, '/tmp/example/apps/web/atlas/index.html')
-  assert.match(routeEntryFile('/atlas.html', webRoot).error, /directory convention/)
+  assert.equal(routeEntryFile('/atlas.html', webRoot).file, '/tmp/example/apps/web/atlas.html')
 })
 
 test('fake includes in script, attributes, prose comments, and templates do not prove reuse', () => {
@@ -516,4 +516,14 @@ test('missing include diagnostics keep the source position', () => {
   } finally {
     cleanup(root)
   }
+})
+
+test('routeEntryFile accepts .html route files and rejects other extensions', () => {
+  const webRoot = '/repo/apps/web'
+  assert.deepEqual(routeEntryFile('/hyyy/hyjj.html', webRoot), {
+    file: '/repo/apps/web/hyyy/hyjj.html',
+  })
+  assert.deepEqual(routeEntryFile('/', webRoot), { file: '/repo/apps/web/index.html' })
+  const bad = routeEntryFile('/files/catalog.pdf', webRoot)
+  assert.match(bad.error ?? '', /non-HTML extension/)
 })

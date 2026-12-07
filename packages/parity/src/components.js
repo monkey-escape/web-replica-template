@@ -125,9 +125,14 @@ export function routeEntryFile(routePath, webRoot) {
   }
   const last = segments.at(-1)
   if (last && last.includes('.')) {
-    return {
-      error: `Route path "${routePath}" does not follow the directory convention; expected a route directory such as "/atlas/" with an index.html entry.`,
+    // CMS 形态的克隆常以 /section/page.html 结尾。只接受 .html 入口文件，
+    // 其余扩展名不猜（可能是资源或框架私有路由）。
+    if (!/\.html$/i.test(last)) {
+      return {
+        error: `Route path "${routePath}" ends with a non-HTML extension; entries must be .html files or route directories.`,
+      }
     }
+    return { file: resolve(webRoot, ...segments) }
   }
   return { file: resolve(webRoot, ...segments, 'index.html') }
 }
