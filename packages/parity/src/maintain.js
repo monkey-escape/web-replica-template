@@ -122,9 +122,8 @@ export function checkMaintainability(root, options = {}) {
     const rel = relative(root, file).split(sep).join('/')
     return /(?:^|\/)vendor\//.test(rel) || /\.min\.(?:css|js|mjs)$/i.test(rel)
   }
-  const files = walk(webRoot)
-    .filter((file) => SOURCE_EXT.has(extname(file)))
-    .filter((file) => !isVendor(file))
+  const allFiles = walk(webRoot).filter((file) => SOURCE_EXT.has(extname(file)))
+  const files = allFiles.filter((file) => !isVendor(file))
 
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
@@ -150,7 +149,8 @@ export function checkMaintainability(root, options = {}) {
 
   if (options.tokens) {
     const colors = tokenColorValues(options.tokens)
-    const css = files
+    // token 使用检查包含 vendor 样式：捕获的目标站样式表正是 token 的出处。
+    const css = allFiles
       .filter((file) => extname(file) === '.css')
       .map((file) => readFileSync(file, 'utf8'))
       .join('\n')

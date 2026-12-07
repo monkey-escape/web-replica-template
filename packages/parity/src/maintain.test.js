@@ -127,3 +127,16 @@ test('checkMaintainability skips vendored capture assets', async () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('token usage counts vendored stylesheets as consumers', async () => {
+  const { checkMaintainability } = await import('./maintain.js')
+  const root = mkdtempSync(join(tmpdir(), 'replica-maintain-tokens-'))
+  mkdirSync(join(root, 'apps/web/src/styles/vendor'), { recursive: true })
+  writeFileSync(join(root, 'apps/web/src/styles/vendor/site.css'), '.a{color:#123456}\n')
+  try {
+    const result = checkMaintainability(root, { tokens: { color: { ink: '#123456' } } })
+    assert.equal(result.pass, true, JSON.stringify(result.failures))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
