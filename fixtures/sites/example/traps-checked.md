@@ -13,5 +13,15 @@
 - `trap-0007` 感知通过不等于精确像素 1:1：循环仍记录精确残差；不要把感知通过写成像素差为 0。
 - `trap-0008` 双 DOM / 视口专用组件标记：example 没有桌面和手机两套 DOM，不适用。
 - `trap-0009` 把 targetSelector 用在克隆 DOM 上：example 的区块选择器只服务本页骨架，不适用。
+- `trap-0010` 披露控件只验打开：example 没有菜单或弹层交互，不适用。
+- `trap-0011` CSS 追踪无停止条件：example 只做模板骨架测量，不涉及现场 trace，不适用。
+- `trap-0012` 无 manifest 的旧证据：example 不使用历史验收报告，不适用。
+- `trap-0013` 缺 doctype 导致高度差：example 入口包含 doctype。
+- `trap-0014` 动画相位导致固定角落像素差：example 无动画。
+- `trap-0015` 拉高视口截图改变 100vh 布局：example 无 100vh 区块，且截图已统一走 `fullPage:true`，不适用。
+- `trap-0016` 对已高亮产物二次跑 highlight.js：example 无 hljs 代码块，不适用。
+- `trap-0017` fixed 元素滚动测框加 scrollY：example 无 fixed 区块，不适用。
+- `trap-0018` 第三方实时计数：example 无实时数据组件，不适用。
+- `trap-0019` 渲染 DOM 当克隆起点烙进终态：example 是静态骨架、无运行时变换，不适用。
 
 真正开始克隆一个站点时，把每一个 active 陷阱的 id 写进新的 `traps-checked.md`，并写明它在这个站点上会不会碰到。

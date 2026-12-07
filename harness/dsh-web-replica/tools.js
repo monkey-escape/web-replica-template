@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process'
-import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import {
   SCRIPT,
@@ -8,11 +6,16 @@ import {
   checkGatesArgs,
   cloneLoopArgs,
   compareTargetArgs,
-  findRepoRoot,
+  resolveSessionRepoRoot,
+  runScript,
+  traceCssArgs,
 } from './tools-lib.js'
 
 export const name = 'web-replica-tools'
-export const inject = ['tools']
+// `workingDirectory` is the same service the official Bash tool uses to find
+// the caller's Session workspace. It is required here: without it a replica
+// script must not run against the host process directory.
+export const inject = ['tools', 'workingDirectory']
 
 const OUTPUT = {
   schema: {
@@ -33,31 +36,6 @@ const OUTPUT = {
   },
 }
 
-function runScript(root, script, args, signal) {
-  const command = `node ${script} ${args.join(' ')}`.trim()
-  return new Promise((settle) => {
-    const child = spawn(process.execPath, [join(root, script), ...args], {
-      cwd: root,
-      env: process.env,
-      signal,
-    })
-    let stdout = ''
-    let stderr = ''
-    child.stdout?.on('data', (chunk) => {
-      stdout += chunk
-    })
-    child.stderr?.on('data', (chunk) => {
-      stderr += chunk
-    })
-    child.on('error', (error) => {
-      settle({ exitCode: 1, command, stdout, stderr: `${stderr}${error.message}` })
-    })
-    child.on('close', (code) => {
-      settle({ exitCode: code ?? 1, command, stdout, stderr })
-    })
-  })
-}
-
 function registerScriptTool(ctx, spec) {
   ctx.tools.register(
     defineTool({
@@ -69,9 +47,11 @@ function registerScriptTool(ctx, spec) {
         return { card: 'terminal', title: spec.name, description: spec.title(args) }
       },
       async execute(args, exec) {
-        const root = findRepoRoot(process.cwd())
+        // Resolve from the caller's Session, never the host process cwd: one
+        // dsh process can host several sessions in different checkouts.
+        const root = await resolveSessionRepoRoot(exec, ctx)
         const argv = spec.args(args)
-        return runScript(root, spec.script, argv, exec?.signal)
+        return runScript(root, spec.script, argv, exec.signal)
       },
     }),
   )
@@ -81,11 +61,17 @@ export function apply(ctx) {
   registerScriptTool(ctx, {
     name: 'replica_check_gates',
     script: SCRIPT.checkGates,
-    title: (args) => `check-gates --site ${args.site}`,
+    title: (args) =>
+      `check-gates --site ${args.site}${args.analysisOnly ? ' --analysis-only' : ''}`,
     description:
-      'Run the repo analysis gate for a site id (same check as clone-loop). Use before editing apps/web. Does not capture or overwrite fixtures. Public analysis must already include shared components (or shared-components: none) and an API-mock decision.',
+      'Run the repo analysis gate for a site id (same check as clone-loop). Use before editing apps/web. Does not capture or overwrite fixtures. Public analysis must already include shared components (or shared-components: none) and an API-mock decision. Set analysisOnly before planned page entries or partials exist: it checks route coverage, the component inventory and consumer archive, and reports references as unverified. The default call verifies the actual include chains; clone-loop always uses the full check.',
     parameters: {
       site: { type: 'string', required: true, description: 'Kebab-case site id.' },
+      analysisOnly: {
+        type: 'boolean',
+        description:
+          'Start-of-work mode for an unbuilt site. Defaults to false, which verifies actual partial references.',
+      },
     },
     args: checkGatesArgs,
   })
@@ -103,7 +89,10 @@ export function apply(ctx) {
         description: '"target" (default, analysis fixtures) or "clone" (temp only).',
       },
       target: { type: 'string', description: 'Optional http(s) origin override.' },
-      route: { type: 'string', description: 'Optional route name; merges into the existing summary.' },
+      route: {
+        type: 'string',
+        description: 'Optional route name; merges into the existing summary.',
+      },
     },
     args: (args) => captureSectionsArgs({ ...args, source: args.source ?? 'target' }),
   })
@@ -125,7 +114,8 @@ export function apply(ctx) {
   registerScriptTool(ctx, {
     name: 'replica_compare_target',
     script: SCRIPT.compareTarget,
-    title: (args) => `compare-target --site ${args.site}${args.action === 'accept' ? ' --accept' : ''}`,
+    title: (args) =>
+      `compare-target --site ${args.site}${args.action === 'accept' ? ' --accept' : ''}`,
     description:
       'On-demand target-site update. action=compare recaptures the live public target into staging and writes a report (does not overwrite fixtures). action=from-staging reuses staging. action=accept copies only added and changed fixture files after you review the report; it never deletes clone source and is never run from clone-loop. Public pages only; no login or privileged paths.',
     parameters: {
@@ -145,7 +135,7 @@ export function apply(ctx) {
     script: SCRIPT.cloneLoop,
     title: (args) => `clone-loop --site ${args.site}`,
     description:
-      'Run the repo oracle (measure, visual, maintainability, report.next). Repair only next. Do not declare the clone done yourself. This tool refuses --capture-reference, --update-baseline, and --accept. Optional conclude records failed_with_residuals; writeLesson is only for a green loop.',
+      "Run the repo oracle (measure, visual, maintainability, report.next). Repair from next; whole-site only next, while a single page may batch named same-route, same-stage peers that cannot change each other's layout, state, shared component, or measurement premise. Do not declare the clone done yourself. This tool refuses --capture-reference, --update-baseline, and --accept. Optional conclude records failed_with_residuals; writeLesson is only for a green loop.",
     parameters: {
       site: { type: 'string', required: true, description: 'Kebab-case site id.' },
       conclude: { type: 'boolean', description: 'Record failed_with_residuals and exit 4.' },
@@ -153,5 +143,44 @@ export function apply(ctx) {
       slug: { type: 'string', description: 'Kebab-case lesson slug, required with writeLesson.' },
     },
     args: cloneLoopArgs,
+  })
+
+  registerScriptTool(ctx, {
+    name: 'replica_trace_css',
+    script: SCRIPT.traceCss,
+    title: (args) =>
+      `trace-css --site ${args.site} --route ${args.route} --viewport ${args.viewport} --section ${args.section} --property ${args.property}`,
+    description:
+      'Read-only, on-demand Chromium CSS trace for one section or style probe and one property. Use it only after section semantics and captured box/computed styles do not explain a residual; do not trace every section or sweep CDP. side=target uses the profile targetBaseUrl and side=clone uses baseUrl; there is no target override. CDP matched rules are candidates, never a confirmed winner, and the call writes no fixtures or baselines.',
+    parameters: {
+      site: { type: 'string', required: true, description: 'Kebab-case site id.' },
+      route: { type: 'string', required: true, description: 'Profile route name.' },
+      viewport: {
+        type: 'string',
+        required: true,
+        description: 'Profile viewport name, for example desktop.',
+      },
+      section: { type: 'string', required: true, description: 'Section id from sections.json.' },
+      property: {
+        type: 'string',
+        required: true,
+        description: 'One CSS property name; custom properties such as --card-color are allowed.',
+      },
+      side: {
+        type: 'string',
+        required: true,
+        description: '"target" or "clone"; selects the origin from the profile.',
+      },
+      state: {
+        type: 'string',
+        description: 'Optional semanticState name; defaults to the CLI default state.',
+      },
+      probe: { type: 'string', description: 'Optional styleProbe id below the section root.' },
+      pseudo: {
+        type: 'string',
+        description: 'Optional supported pseudo-element, for example before.',
+      },
+    },
+    args: traceCssArgs,
   })
 }

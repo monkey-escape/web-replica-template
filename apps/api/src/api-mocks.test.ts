@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { Hono } from 'hono'
-import { apiMockUrl, mountLocalApiMocks, resolveApiMockFile } from './api-mocks.ts'
+import { apiMockUrl, mountLocalApiMocks, resolveApiMockFile } from './api-mocks.js'
 
 test('resolveApiMockFile stays inside the site api directory', async () => {
   const root = mkdtempSync(join(tmpdir(), 'api-mock-'))

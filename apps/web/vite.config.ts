@@ -1,8 +1,12 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite-plus'
+import { htmlIncludes } from '../../packages/parity/src/html.js'
+import { pageInputs } from '../../packages/parity/src/web-entries.js'
 
-// 多页入口让 / 与 /about/ 都是真实路由，方便 strict / adapt 各放一条。
+const webRoot = import.meta.dirname
+
 export default defineConfig({
+  plugins: [htmlIncludes({ webRoot, root: resolve(webRoot, '../..') })],
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -14,10 +18,8 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        about: resolve(import.meta.dirname, 'about/index.html'),
-      },
+      // 多页入口自动发现，规则见 packages/parity/src/web-entries.js。
+      input: pageInputs(webRoot),
     },
   },
 })

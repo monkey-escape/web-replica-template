@@ -6,15 +6,7 @@
     <title>Replica template</title>
   </head>
   <body>
-    <header data-component="site-header">
-      <a href="/">
-        <img src="/media/example/mark.svg" width="32" height="32" alt="" />
-        Replica
-      </a>
-      <nav>
-        <a href="/about/">About</a>
-      </nav>
-    </header>
+    <!-- include:partials/header.html -->
     <main>
       <section data-component="hero">
         <h1>Replica template</h1>
@@ -23,7 +15,7 @@
       </section>
       <p id="api-status" data-component="api-status">API not called</p>
     </main>
-    <footer data-component="site-footer">Local clone skeleton.</footer>
+    <!-- include:partials/footer.html -->
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

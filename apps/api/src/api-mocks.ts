@@ -2,6 +2,7 @@ import { lstat, readFile, realpath } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context, Hono } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { isObjectKey, isSiteId } from './media.js'
 
 export function defaultApiFixturesRoot(): string {
@@ -42,12 +43,15 @@ type ManifestItem = {
   file?: string
 }
 
-async function loadManifest(sitesRoot: string, siteId: string): Promise<{ items: ManifestItem[] } | null> {
+async function loadManifest(
+  sitesRoot: string,
+  siteId: string,
+): Promise<{ items: ManifestItem[] } | null> {
   try {
     const file = resolve(sitesRoot, siteId, 'api', 'manifest.json')
     const raw = JSON.parse(await readFile(file, 'utf8')) as { items?: ManifestItem[] }
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return { items: [] }
-    return raw
+    return { items: raw.items }
   } catch {
     return null
   }
@@ -64,6 +68,7 @@ export function mountLocalApiMocks(app: Hono, options: { sitesRoot?: string } = 
 
   const handler = async (c: Context) => {
     const siteId = c.req.param('siteId')
+    if (!siteId) return c.json({ error: 'not_found' }, 404)
     const prefix = `/api/mock/${siteId}/`
     const key = c.req.path.startsWith(prefix) ? c.req.path.slice(prefix.length) : ''
     const decoded = decodeURIComponent(key)
@@ -71,9 +76,9 @@ export function mountLocalApiMocks(app: Hono, options: { sitesRoot?: string } = 
     if (!file) return c.json({ error: 'not_found' }, 404)
     const manifest = await loadManifest(sitesRoot, siteId)
     const item = itemForKey(manifest, decoded)
-    const body = await readFile(file)
+    const body = new Uint8Array(await readFile(file))
     const type = item?.contentType ?? 'application/json; charset=utf-8'
-    const status = item?.status ?? 200
+    const status = (item?.status ?? 200) as ContentfulStatusCode
     c.header('Content-Type', type)
     c.header('Cache-Control', 'public, max-age=0')
     // 不回放 Set-Cookie 或鉴权头。

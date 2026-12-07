@@ -12,5 +12,7 @@ Canonical docs: `docs/playbook.md`, `docs/media.md`, `docs/api-mocks.md`. The lo
 - Runtime images, fonts, and video use `/media/<site-id>/<key>` only. Public data APIs use `/api/mock/<site-id>/<key>` (or an explicit `apiMocks: "none"`). Never hotlink the target site or its API.
 - Identifiers are English. Comments are Chinese only when they explain a non-obvious why. Project Markdown is Chinese. Keep `AGENTS.md` short; put decisions in `.agents/notes/`.
 - If `report.next.kind` is `maintainability`, fix that before chasing more pixels.
+- Run the parse5 reuse gate routinely after composition and on every Oracle run. Reuse comes from the default `check-gates` `components.shared[].references[].chain` and the same partial in dev/build output; structure, controls, and states come from the profile's opt-in `semanticDom` files in `fixtures/sites/<site-id>/semantics/`; style and token differences come from `styles/` and `sections.json`, and only an unexplained one gets one read-only `replica_trace_css` call for one section or probe and one property. CDP matched rules are candidates, never a winner.
+- Stop when a maintainability or style failure cannot name the section, probe, file, partial, or token it belongs to. Do not trace every block, sweep CDP site-wide, or replace the existing fix loop with a trace.
 
-See `.agents/notes/proposed/2026-11-22-oracle-loop-and-maintainability.md`.
+See `.agents/notes/implemented/2026-11-22-oracle-loop-and-maintainability.md`.

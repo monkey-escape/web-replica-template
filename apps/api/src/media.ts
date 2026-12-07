@@ -75,7 +75,10 @@ function contentType(file: string): string {
   return TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream'
 }
 
-function parseRange(header: string | undefined, size: number): { start: number; end: number } | null {
+function parseRange(
+  header: string | undefined,
+  size: number,
+): { start: number; end: number } | null {
   if (!header) return null
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
   if (!match) return null
@@ -108,7 +111,11 @@ async function sendFile(c: Context, file: string) {
     c.header('Content-Range', `bytes ${range.start}-${range.end}/${info.size}`)
     c.header('Accept-Ranges', 'bytes')
     c.status(206)
-    return c.body(Readable.toWeb(createReadStream(file, { start: range.start, end: range.end })) as ReadableStream)
+    return c.body(
+      Readable.toWeb(
+        createReadStream(file, { start: range.start, end: range.end }),
+      ) as ReadableStream,
+    )
   }
   c.header('Content-Type', type)
   c.header('Content-Length', String(info.size))
@@ -123,6 +130,7 @@ export function mountLocalMedia(app: Hono, options: { sitesRoot?: string } = {})
 
   const handler = async (c: Context) => {
     const siteId = c.req.param('siteId')
+    if (!siteId) return c.json({ error: 'not_found' }, 404)
     const prefix = `/media/${siteId}/`
     const key = c.req.path.startsWith(prefix) ? c.req.path.slice(prefix.length) : ''
     const file = await resolveMediaFile(sitesRoot, siteId, decodeURIComponent(key))

@@ -1,0 +1,14 @@
+{
+  "shared": [
+    {
+      "id": "site-header",
+      "implementation": "apps/web/partials/header.html",
+      "consumers": ["home", "about"]
+    },
+    {
+      "id": "site-footer",
+      "implementation": "apps/web/partials/footer.html",
+      "consumers": ["home", "about"]
+    }
+  ]
+}

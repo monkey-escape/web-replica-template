@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { Hono } from 'hono'
-import { isObjectKey, isSiteId, mountLocalMedia, resolveMediaFile } from './media.ts'
+import { isObjectKey, isSiteId, mountLocalMedia, resolveMediaFile } from './media.js'
 
 test('site ids and object keys reject traversal', () => {
   assert.equal(isSiteId('example'), true)
