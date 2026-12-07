@@ -1,6 +1,6 @@
 # 任务索引
 
-状态以每个任务单的「执行回执」为准；本表只做导航。状态变化时先改任务单，再更新这里。当前活跃：无；TASK-019 已有执行回执。
+状态以每个任务单的「执行回执」为准；本表只做导航。状态变化时先改任务单，再更新这里。当前活跃：无；TASK-001~019 均有执行回执（TASK-015~018 的实验先于回执执行，回执由后续会话审计 `temp/replica-*` 持久化证据后补写并标注）。
 
 | 任务 | 状态 | 主题 | 下一道门 |
 | --- | --- | --- | --- |
@@ -18,10 +18,10 @@
 | [TASK-012](TASK-012.md) | Completed | parse5 验证跨页组件复用 | — |
 | [TASK-013](TASK-013.md) | Completed（规则追踪部分） | 按需 CSS 规则追踪 | 全站层叠不在范围 |
 | [TASK-014](TASK-014.md) | Completed（Builder 部分） | C 组证据流程接入 dsh preset | 架构师复核真实 dsh smoke |
-| [TASK-015](TASK-015.md) | 未回执 | AST 与 CDP 跨站拆分对照 | 等待执行/回执 |
-| [TASK-016](TASK-016.md) | 未回执 | 常规 AST 验收与现场 CDP | 依赖 TASK-015 |
-| [TASK-017](TASK-017.md) | 未回执 | 湿地站取证止损与交互验收 | 依赖 TASK-016 |
-| [TASK-018](TASK-018.md) | 未回执 | 新旧验收 skill 串行对照 | 依赖 TASK-017 |
+| [TASK-015](TASK-015.md) | Completed（回执为审计补写） | AST 与 CDP 跨站拆分对照 | — |
+| [TASK-016](TASK-016.md) | Completed（回执为审计补写） | 常规 AST 验收与现场 CDP | — |
+| [TASK-017](TASK-017.md) | Completed（回执为审计补写） | 湿地站取证止损与交互验收 | — |
+| [TASK-018](TASK-018.md) | Completed（回执为审计补写） | 新旧验收 skill 串行对照 | — |
 | [TASK-019](TASK-019.md) | Completed | Oracle 可展开控件收起验收 | — |
 
 ## 约定

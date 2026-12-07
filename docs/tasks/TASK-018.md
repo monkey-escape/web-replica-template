@@ -24,3 +24,10 @@
 这批数据支持两站的耗时中位数下降，三轮合计的节省只出现在公交站。交互收益也只在公交站观察到，幅度为一场。每站三对会话，耗时波动较大，暂时不足以确认稳定的跨站提升。
 
 完整逐场结果、计时、会话事件和验收产物位于 `temp/replica-live/skill-comparison/`，驱动脚本位于 `temp/replica-live/skill-comparison.mjs`。
+
+## 执行回执
+
+- 状态：Completed（12 场串行会话为先前执行；本回执由后续会话审计持久化证据后补写，未重跑）。
+- 审计：`temp/replica-live/skill-comparison/` 含 `comparison.json`、两站逐场目录与 `skill-versions`；12 场结论以正文表格为准（湿地新减旧 −30.05/−53.17/+83.67 秒，公交 −68.96/−16.43/+18.65 秒，公交新版三轮合计少 66.74 秒）。
+- 未复核项：会话 ID 唯一性、逐文件哈希链与 trace 返回的样式表哈希剔除属原始执行记录。
+- 当前仓库验证：`pnpm test` 通过 256 项 Node + 5 项 API；`check-gates --site example` 通过；`git diff --check` 通过。回执随本次提交入库。

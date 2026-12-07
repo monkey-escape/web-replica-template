@@ -24,3 +24,10 @@
 受控批次的四个会话交错运行，共享机器与 API。每站、每种取证条件只有一对。现场方案验证了缺失的声明证据可取得，本轮未复现预采 CDP 的加速。实际流程继续按残差调用 CDP，parse5 保持常规门禁。
 
 自然运行结果在 temp/replica-live/results/comparison.json，现场复跑结果在 temp/replica-live/controlled/comparison.json。同目录保留逐会话事件、计时和独立验收原始产物。
+
+## 执行回执
+
+- 状态：Completed（实验为先前受控 dsh 会话；本回执由后续会话审计持久化证据后补写，未重跑）。
+- 审计：`temp/replica-live/results/comparison.json` 与 `temp/replica-live/controlled/comparison.json` 存在；受控四行与上文表格一致（湿地常规 97.04/159.01 通过；公交常规 80.16/78.16 通过；湿地受控 168.66 通过 / 300.12 超时；公交受控 123.90/144.07 通过），超时与 trace 次数按正文记录。
+- 未复核项：逐会话事件、计时明细与独立验收原始产物的细节。
+- 当前仓库验证：`pnpm test` 通过 256 项 Node + 5 项 API；`check-gates --site example` 通过；`git diff --check` 通过。回执随本次提交入库。

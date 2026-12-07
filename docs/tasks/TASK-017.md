@@ -30,3 +30,10 @@
 dsh 加载了更新后的 skill。起始文件哈希和全部 8 张参考图的 SHA-256 与旧组一致。两次 trace 都对应图书馆手机端伪元素，首页颜色直接按档案和本地规则修复。dsh 也用伪元素 trace 附带的样式表哈希校验了颜色修复候选，旧批次有多个会话并发。本次结果因此只能说明完整流程在这一轮跑通。现场 trace 的实际脚本耗时少了 9.615 秒。
 
 Oracle 推进至交互后，dsh 切换了 `hidden`，原有的 `aria-expanded` 同步逻辑随之生效。最终 Oracle、独立浏览器验收和 Vite 产物全部通过。16 项组合包测试与 `git diff --check` 通过。旧证据保存在 `temp/replica-live/controlled/reed-atlas/live-cdp/`，本轮证据保存在 `temp/replica-live/tide-rerun/reed-atlas/live-cdp/`。
+
+## 执行回执
+
+- 状态：Completed（复跑为先前 dsh 会话；本回执由后续会话审计持久化证据后补写，未重跑）。
+- 审计：`temp/replica-live/tide-rerun/reed-atlas/live-cdp/`（本轮证据）与 `temp/replica-live/controlled/reed-atlas/live-cdp/`（旧证据）均存在；skill 交付物已在仓库：`harness/dsh-web-replica/skills/web-replica-parity/SKILL.md` 含取证退出条件（trace 前必须指名区块或探针与属性、命中即停、预算耗尽保留残差）与样式到交互的交接（Oracle 推进到交互后按语义状态验收）。
+- 未复核项：181.38 秒墙钟、2 次 trace / 5.210 秒等复跑计时属原会话记录。
+- 当前仓库验证：`pnpm test` 通过 256 项 Node + 5 项 API；`check-gates --site example` 通过；`git diff --check` 通过。回执随本次提交入库。

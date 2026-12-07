@@ -25,3 +25,10 @@
 - 结论限定于两个站和每组每站三次。预先提供了定向 CDP 候选，测的是使用这些证据修复的结果，共享机器与 API 的并发开销和现场采集耗时没有独立估计。AST 的跨站观测是稳定补齐复用证据。CDP 按 CSS 残差使用。还未观察到验收轮数减少。
 
 完整数据在 temp/replica-ablation/results/comparison.json 和 summary.json。每站的起始源码、参考图、诊断及逐次 CLI 回执在同目录。夹具、执行与汇总脚本在 temp/replica-ablation。
+
+## 执行回执
+
+- 状态：Completed（实验为先前 24 场 dsh 会话；本回执由后续会话审计持久化证据后补写，未重跑）。
+- 审计：`temp/replica-ablation/results/comparison.json` 存在且含 24 行（model `deepseek-official/deepseek-flash`）。按“未超时且通过”口径复算两站四组准时全过数与成功耗时中位数，与上文表格逐项一致：湿地 B 1/3·59.97、AST 2/3·77.50、CDP 1/3·94.22、Both 3/3·54.51；公交四组 3/3，中位数 44.71/31.15/46.16/32.12。`summary.json`、`baseline.json` 与两站逐轮目录（r1-B…r3-Both）均在。
+- 未复核项：原始 24 个会话 ID 与逐文件 SHA-256 链属原始执行记录；本回执只核对持久化结果与正文表格的一致性。
+- 当前仓库验证：`pnpm test` 通过 256 项 Node + 5 项 API；`check-gates --site example` 通过；`git diff --check` 通过。回执随本次提交入库。
