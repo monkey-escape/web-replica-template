@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from '@replica/parity/args'
 import { captureAnimationStates } from '@replica/parity/animation-state'
-import { freezeMotion, newPage, withBrowser } from '@replica/parity/browser'
+import { freezeMotion, navigateWithFallback, newPage, withBrowser } from '@replica/parity/browser'
 import { loadProfile } from '@replica/parity/profile'
 import { repoRoot, routeUrl } from '@replica/parity/paths'
 
@@ -60,7 +60,7 @@ const output = await withBrowser(async (browser) => {
           profile.targetBasePath ?? '',
           profile.trailingSlash ?? 'preserve',
         )
-        await page.goto(url, { waitUntil: 'load', timeout: 30000 })
+        await navigateWithFallback(page, url, { timeout: 30000 })
         await page.evaluate(async () => {
           await document.fonts?.ready
         })

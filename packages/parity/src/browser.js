@@ -95,8 +95,51 @@ export async function revealScroll(page) {
     .catch(() => {})
 }
 
+const LOAD_FALLBACK_TIMEOUT_MS = 90_000
+
+/**
+ * 导航并等待页面稳定。正常站点仍按 load 事件等待；重资源站点
+ * （大图/慢 CDN）load 可能远超超时，此时回落到 DOM 就绪 + 显式
+ * 等图片 complete + decode，最多再等 fallback 预算。回落路径返回
+ * null（调用方不应把 response 当非空）。
+ */
+export async function navigateWithFallback(page, url, { timeout = 15000 } = {}) {
+  try {
+    return await page.goto(url, { waitUntil: 'load', timeout })
+  } catch {
+    const response = await page
+      .goto(url, { waitUntil: 'domcontentloaded', timeout })
+      .catch(() => null)
+    await page.waitForLoadState('load', { timeout: LOAD_FALLBACK_TIMEOUT_MS }).catch(() => {})
+    await waitForImages(page, LOAD_FALLBACK_TIMEOUT_MS)
+    return response
+  }
+}
+
+/**
+ * 等非 lazy 图片 complete 并 decode。best-effort：超预算返回，不抛错。
+ * lazy 图片不阻塞等待——它们通常要滚动后才开始加载。
+ */
+export async function waitForImages(page, timeout = 30000) {
+  await page
+    .evaluate(async (budget) => {
+      const deadline = Date.now() + budget
+      const pending = () =>
+        [...document.images].filter((image) => image.loading !== 'lazy' && image.complete === false)
+      while (pending().length > 0 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+      await Promise.all(
+        [...document.images]
+          .filter((image) => image.complete && image.naturalWidth > 0 && image.decode)
+          .map((image) => image.decode().catch(() => {})),
+      )
+    }, timeout)
+    .catch(() => {})
+}
+
 export async function preparePage(page, url, { reveal = false } = {}) {
-  const response = await page.goto(url, { waitUntil: 'load', timeout: 15000 })
+  const response = await navigateWithFallback(page, url, { timeout: 15000 })
   // 隐藏滚动条，避免整页截图宽度变成 1457 而不是视口宽度。
   await page.addStyleTag({
     content:

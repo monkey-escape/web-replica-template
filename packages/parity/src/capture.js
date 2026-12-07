@@ -1,6 +1,6 @@
 import { headingSlug, mergeCapturedSections, normalizeStylesFixture } from './styles.js'
 import { hintsForViewport, isSectionPresentOnViewport } from './sections.js'
-import { freezeMotion, revealScroll } from './browser.js'
+import { freezeMotion, navigateWithFallback, revealScroll } from './browser.js'
 
 export const LANDMARK_SELECTORS = {
   'site-header': 'header',
@@ -472,7 +472,7 @@ export async function readPageHeadings(page) {
 }
 
 export async function prepareTargetPage(page, url, { reveal = false } = {}) {
-  const response = await page.goto(url, { waitUntil: 'load', timeout: 30000 })
+  const response = await navigateWithFallback(page, url, { timeout: 30000 })
   await dismissPublicGates(page)
   await page.addStyleTag({
     content:
