@@ -112,3 +112,18 @@ test('checkMaintainability treats .vue components as source files', async () => 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('checkMaintainability skips vendored capture assets', async () => {
+  const { checkMaintainability } = await import('./maintain.js')
+  const root = mkdtempSync(join(tmpdir(), 'replica-maintain-vendor-'))
+  mkdirSync(join(root, 'apps/web/src/styles/vendor'), { recursive: true })
+  const minified = `.a{color:red}${'.b{display:block}'.repeat(4000)}\n`
+  writeFileSync(join(root, 'apps/web/src/styles/vendor/site.css'), minified)
+  writeFileSync(join(root, 'apps/web/src/styles/ui.min.css'), minified)
+  try {
+    const result = checkMaintainability(root)
+    assert.equal(result.pass, true, JSON.stringify(result.failures))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

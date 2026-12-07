@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
-import { extname, join, relative, resolve } from 'node:path'
+import { extname, join, relative, resolve, sep } from 'node:path'
 import { parse } from 'parse5'
 
 export const DEFAULT_LIMITS = {
@@ -116,7 +116,15 @@ export function checkMaintainability(root, options = {}) {
   const webRoot = resolve(root, options.webDir ?? 'apps/web')
   const limits = { ...DEFAULT_LIMITS, ...options.limits }
   const failures = []
-  const files = walk(webRoot).filter((file) => SOURCE_EXT.has(extname(file)))
+  // 捕获/引入的第三方样式与脚本（vendor 目录、*.min.*）按原样保存，
+  // 不参与可维护性检查——它们不是手写源码。
+  const isVendor = (file) => {
+    const rel = relative(root, file).split(sep).join('/')
+    return /(?:^|\/)vendor\//.test(rel) || /\.min\.(?:css|js|mjs)$/i.test(rel)
+  }
+  const files = walk(webRoot)
+    .filter((file) => SOURCE_EXT.has(extname(file)))
+    .filter((file) => !isVendor(file))
 
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
