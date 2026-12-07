@@ -286,10 +286,6 @@
 - **P1-3 评估结论（div 拆分）**：ScrollReveal 页面 body 直接子级全是 div（`.crown` 包裹整页、`.mobile-nav` 是浮层），通用 div 拆分会产出嵌套重叠块，不可用。**决策：splitter 保持语义标签契约不变**；div 站用 `sections.json` 显式声明区块选择器（aos-demo 已走通：手写 selector+targetSelector → capture-sections 补目标框 → clone-loop 分区裁定）。
 - **状态协议经验**：`once:false` 的 AOS 在瞬间跳底不触发 reveal，`revealed` 状态配 `scrollStops`（700px 步长、每停点 80ms）后目标/克隆状态可复现。ScrollReveal 的 reset 型行为也用同协议留证。
 
-## P1 剩余（下轮）
-
-- maintainability 扫描对 HTML 注释的处理评估（跳过注释 vs 保留）。
-
 ## 第十一轮结果（2026-11-28，续：ScrollReveal 五步完成）
 
 - **ScrollReveal 样本完整验收通过**：`clone-loop` 退出 0，`status=ready_for_review`，`exactPixel` 为空；`check-contract` PASS（cloneBasePath `/sr` 前缀语义修复后）。这是首个纯 div 布局、reset 型 reveal、带实时数据的样本闭环。
@@ -300,7 +296,7 @@
   4. **contract 把部署前缀当路由身份**：目标 `/` vs 克隆 `/sr/`；比较前按 targetBasePath/cloneBasePath 剥前缀。
 - **附带能力**：
   - `reformatHtml`（html-reformat.js）：压缩 HTML 在块级边界断行、文本逐字保留；37 行/29.8KB → 274 行/均值 123，过 maintainability。
-  - `stripHtmlComments`（maintain.js）：hotlink 扫描跳过 HTML 注释（条件注释旧 shim、注释掉的 dev 引用不再误报），script 字符串里的 `<!--` 不受影响。
+  - `stripHtmlComments`（maintain.js）：hotlink 扫描跳过 HTML 注释（条件注释旧 shim、注释掉的 dev 引用不再误报），script 字符串里的 `<!--` 不受影响。至此第十轮留下的"注释扫描评估"收口，计划无遗留待办。
 - **测试**：html-reformat 3 例、maintain 注释 2 例、contract base path 1 例，均进入 `pnpm test`。
 
 ## 第十二轮结果（2026-12-07）
