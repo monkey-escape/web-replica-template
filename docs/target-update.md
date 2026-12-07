@@ -38,6 +38,13 @@ node scripts/compare-target.mjs --site <site-id> --accept
 
 被目标站删掉的路由会出现在报告里，但接受时不会删除克隆源码，也不会从 fixtures 里清掉对应条目。要不要删页面，是之后的实现决定。
 
+### 采集完整性与临时 5xx
+
+- 结构按 `route.structureKey ?? route.name` 加视口名分别写入（例如 `landing.desktop` / `landing.mobile`），与验收端的 `structureKeyFor` 一致；旧的通用结构键原样保留作为后备，抓第二个视口不会覆盖另一个视口。
+- 只有全部必需视口都观测到真实 404/410 时，才会进入 `missingRoutes` 并报告路由删除。混合 200/404 与临时 5xx、导航异常一样写入 `capture-meta.json` 的 `failures`，包含路由、视口、状态和请求/最终 URL；不会删除有效结构或参考图，也不会把该次部分结果当成完整证据。
+- 新的目标采集会在 `capture-meta.json` 写 `evidence.expected` / `evidence.missing` / `complete` 和 `sources`。任一必需路由×视口没有本轮成功访问记录，或 structure、styles、screenshot 缺失时，报告 `capture.complete` 为 false，`--accept` 直接失败并保留现有 fixtures。目标恢复 200 后重新抓取，再对比、显式接受。没有该元数据的老 staging-only 工作流仍可照旧使用。
+- 接受目标刷新时，`sources.json` 会按本次目标证据写成 `target` 来源，覆盖之前可能存在的 `clone-source` 标签；即使 PNG 字节没有变化、没有发生文件拷贝，来源也会随接受更新。之后常规视觉比较会读取这个来源，而不是旧标签。
+
 ## 接受之后
 
 1. 先分析差值：新的共用组件、新页面、变更的重复块，写进 `analysis/components.md`。没有共用块时仍要明确记录。
