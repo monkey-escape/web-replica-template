@@ -70,24 +70,30 @@ async function capture(siteId, manifestFile) {
   for (const item of manifest.items) {
     const key = assertKey(item.key)
     const dest = resolve(assetsRoot, key)
-    if (typeof item.from === 'string' && item.from.length > 0) {
-      const from = resolve(dirname(file), item.from)
-      if (!existsSync(from)) throw new Error(`Local source missing for ${key}: ${from}`)
-      mkdirSync(dirname(dest), { recursive: true })
-      if (from !== dest) copyFileSync(from, dest)
-      results.push({ key, ok: true, via: 'from' })
-      continue
+    // 单项失败不中断整批：真实站常有断链（404 的旧 CSS、被删的图）。
+    // 全部失败在结尾汇总，命令仍以非 0 退出。
+    try {
+      if (typeof item.from === 'string' && item.from.length > 0) {
+        const from = resolve(dirname(file), item.from)
+        if (!existsSync(from)) throw new Error(`Local source missing for ${key}: ${from}`)
+        mkdirSync(dirname(dest), { recursive: true })
+        if (from !== dest) copyFileSync(from, dest)
+        results.push({ key, ok: true, via: 'from' })
+        continue
+      }
+      if (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) {
+        await download(item.url, dest)
+        results.push({ key, ok: true, via: 'url' })
+        continue
+      }
+      if (item.source === 'local' && existsSync(dest)) {
+        results.push({ key, ok: true, via: 'present' })
+        continue
+      }
+      throw new Error(`Item "${key}" needs a url, a from path, or an already-present local file.`)
+    } catch (error) {
+      results.push({ key, ok: false, via: 'error', error: error.message })
     }
-    if (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) {
-      await download(item.url, dest)
-      results.push({ key, ok: true, via: 'url' })
-      continue
-    }
-    if (item.source === 'local' && existsSync(dest)) {
-      results.push({ key, ok: true, via: 'present' })
-      continue
-    }
-    throw new Error(`Item "${key}" needs a url, a from path, or an already-present local file.`)
   }
   return { siteId, assetsRoot, results }
 }
@@ -158,7 +164,16 @@ if (args['rewrite-css']) {
 }
 
 for (const item of results) console.log(`${item.ok ? 'ok' : 'fail'} ${item.key} (${item.via})`)
+const failures = results.filter((item) => !item.ok)
+if (failures.length > 0) {
+  console.error(`\n${failures.length} asset(s) failed:`)
+  for (const item of failures) console.error(`- ${item.key} (${item.via}): ${item.error}`)
+  console.error(
+    'Broken upstream links are a real-site condition; use a local placeholder with a note if the target itself 404s.',
+  )
+}
 console.log(`assets root: ${assetsRoot}`)
 console.log(
   'Rewrite runtime URLs to /media/' + args.site + '/<key>. Do not hotlink the target site.',
 )
+if (failures.length > 0) process.exitCode = 1
