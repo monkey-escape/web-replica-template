@@ -23,5 +23,11 @@
 - `trap-0017` fixed 元素滚动测框加 scrollY：example 无 fixed 区块，不适用。
 - `trap-0018` 第三方实时计数：example 无实时数据组件，不适用。
 - `trap-0019` 渲染 DOM 当克隆起点烙进终态：example 是静态骨架、无运行时变换，不适用。
+- `trap-0020` 慢站背景图半解码：example 只有本地小图标，无慢速大背景图，不适用。
+- `trap-0021` 附件被当页面：example 没有 PDF/Office 附件下载链接，不适用。
+- `trap-0022` 页面专用 vendor CSS 全局泄漏：example 是静态骨架、无 SPA 路由，不适用。
+- `trap-0023` 页面 SFC `<style>` 全局泄漏：example 不使用 Vue SFC，不适用。
+- `trap-0024` 模板空白折叠改变内联空格归属：example 不经过模板编译器，不适用。
+- `trap-0025` 第三方地图瓦片偶发丢载：example 没有第三方地图，不适用。
 
 真正开始克隆一个站点时，把每一个 active 陷阱的 id 写进新的 `traps-checked.md`，并写明它在这个站点上会不会碰到。
