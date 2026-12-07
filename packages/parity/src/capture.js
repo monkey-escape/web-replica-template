@@ -1,6 +1,12 @@
 import { headingSlug, mergeCapturedSections, normalizeStylesFixture } from './styles.js'
 import { hintsForViewport, isSectionPresentOnViewport } from './sections.js'
-import { freezeMotion, navigateWithFallback, revealScroll } from './browser.js'
+import {
+  eagerLoadImages,
+  freezeMotion,
+  navigateWithFallback,
+  revealScroll,
+  waitForImages,
+} from './browser.js'
 
 export const LANDMARK_SELECTORS = {
   'site-header': 'header',
@@ -481,6 +487,8 @@ export async function prepareTargetPage(page, url, { reveal = false } = {}) {
   await page.evaluate(async () => {
     await document.fonts?.ready
   })
+  await eagerLoadImages(page)
+  await waitForImages(page, 30000)
   if (reveal) await revealScroll(page)
   await freezeMotion(page)
   return response

@@ -159,6 +159,21 @@ export async function waitForPaintSettle(page, { settleMs = 2000 } = {}) {
   if (settleMs > 0) await page.waitForTimeout(settleMs)
 }
 
+/**
+ * 把 lazy 图片改成 eager 并立即开始加载。截图前必须让所有图片进入布局稳定态：
+ * 目标站走慢站回落路径会顺带等它们，快站 happy path 不会，两侧截图高度就会不同
+ * （chimoph 首页实测 4088 vs 3952）。不滚动页面，避免触发滚动动画。
+ */
+export async function eagerLoadImages(page) {
+  await page
+    .evaluate(() => {
+      for (const image of document.images) {
+        if (image.loading === 'lazy') image.loading = 'eager'
+      }
+    })
+    .catch(() => {})
+}
+
 export async function preparePage(page, url, { reveal = false } = {}) {
   const response = await navigateWithFallback(page, url, { timeout: 15000 })
   // 隐藏滚动条，避免整页截图宽度变成 1457 而不是视口宽度。
@@ -169,6 +184,8 @@ export async function preparePage(page, url, { reveal = false } = {}) {
   await page.evaluate(async () => {
     await document.fonts?.ready
   })
+  await eagerLoadImages(page)
+  await waitForImages(page, 30000)
   if (reveal) await revealScroll(page)
   await freezeMotion(page)
   return response
