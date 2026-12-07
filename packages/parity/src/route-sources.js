@@ -46,6 +46,9 @@ export function extractHtmlLinks(html, baseUrl) {
   const seen = new Set()
   const add = (url, kind, extra = {}) => {
     if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return
+    // 附件/资源不是页面：PDF、压缩包、Office 文档、图片、音视频不进入路由清单，
+    // 也不进浏览器轮（对附件 goto 会触发下载并报错）。
+    if (ASSET_EXTENSION.test(url.pathname)) return
     const key = `${kind}|${url.toString()}`
     if (seen.has(key)) return
     seen.add(key)
@@ -154,7 +157,7 @@ export function nextBuildId(html) {
 }
 
 const ASSET_EXTENSION =
-  /\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|json|xml|txt)$/i
+  /\.(?:js|mjs|css|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|docx?|xlsx?|pptx?|json|xml|txt)$/i
 const INTERNAL_PAGES = new Set(['/_app', '/_document', '/_error'])
 
 function isRouteLiteral(value) {

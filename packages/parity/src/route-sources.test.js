@@ -118,3 +118,13 @@ test('build manifest keys are only read in manifest mode', () => {
   assert.deepEqual(extractBundleRoutes(code).literals, [])
   assert.deepEqual(extractBundleRoutes(code, { manifest: true }).literals.sort(), ['/', '/about'])
 })
+
+test('extractHtmlLinks skips attachment and asset links', () => {
+  const html =
+    '<a href="/about.html">About</a><a href="/files/catalog.pdf">PDF</a><a href="/files/bundle.zip">ZIP</a><a href="/docs/plan.docx">Doc</a><a href="/img/a.png">Img</a>'
+  const links = extractHtmlLinks(html, 'https://target.test/')
+  assert.deepEqual(
+    links.map((link) => link.url.pathname),
+    ['/about.html'],
+  )
+})
