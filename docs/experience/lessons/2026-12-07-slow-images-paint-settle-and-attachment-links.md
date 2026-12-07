@@ -1,7 +1,7 @@
 # 2026-12-07 slow-images-paint-settle-and-attachment-links
 
 - date: 2026-12-07
-- site: trial-site（上海沪源医药有限公司官网首页，CMS/jQuery/Swiper 静态站）
+- site: trial-site（公开静态站，CMS/jQuery/Swiper）
 - routes: home（双视口，static）
 
 ## 发生了什么
@@ -19,7 +19,7 @@
 ### 2. 附件被当页面：浏览器轮访问 PDF 导致视口置信度 partial
 
 - 现象：发现结果 `browser-page-errors: 2 page(s) failed`、`required viewports did not finish`，limited 置信度，门禁拒绝。
-- 原因：首页导航有 `trial-site-product.pdf` 下载链接。`page.goto` 到 PDF 触发 "Download is starting" 报错；该 URL 从浏览器 DOM 链接（`browser-link`）来源进入文档队列，绕过了 `extractHtmlLinks` 的扩展名过滤。
+- 原因：首页导航有 `product.pdf` 下载链接。`page.goto` 到 PDF 触发 "Download is starting" 报错；该 URL 从浏览器 DOM 链接（`browser-link`）来源进入文档队列，绕过了 `extractHtmlLinks` 的扩展名过滤。
 - 修复：把 `ASSET_EXTENSION` 过滤提到发现器的统一注册点 `ensureRoute`（HTTP 链接、浏览器 DOM 链接、脚本、sitemap 都经过这里），并补齐 Office/压缩包扩展名。
 - 验证：重跑发现 `complete=true confidence=verified fetched=1`。
 
