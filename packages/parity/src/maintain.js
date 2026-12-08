@@ -12,6 +12,10 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.git'])
 // Vue/SFC 克隆同样需要行数与体量上限；soup 检查仍只对 html/css 生效。
 const SOURCE_EXT = new Set(['.html', '.css', '.ts', '.js', '.vue'])
 const SOUP_EXT = new Set(['.html', '.css'])
+const SPA_SOURCE_EXT = new Set(['.vue', '.ts', '.js', '.mjs', '.tsx', '.jsx'])
+// 附件/媒体不当站内文档路由；与发现器 ASSET_EXTENSION 对齐的常用子集。
+const ASSET_HREF_EXT =
+  /\.(?:pdf|docx?|xlsx?|pptx?|zip|rar|7z|gz|tgz|png|jpe?g|gif|webp|svg|ico|mp4|webm|mp3|wav|woff2?|ttf|otf|css|js|map)(?:$|[?#])/i
 
 function walk(dir, acc = []) {
   if (!existsSync(dir)) return acc
@@ -112,6 +116,130 @@ export function tokenColorValues(tokens) {
   return [...new Set(values)]
 }
 
+/** 是否把本仓当作 Vue Router SPA 做内链卫生检查。 */
+export function detectsVueRouter(root, options = {}) {
+  const webRoot = resolve(root, options.webDir ?? 'apps/web')
+  const pkgPath = join(webRoot, 'package.json')
+  if (existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+      const deps = { ...pkg.dependencies, ...pkg.devDependencies }
+      if (deps['vue-router']) return true
+    } catch {
+      // 包文件坏了就继续扫源码。
+    }
+  }
+  const files = walk(webRoot).filter((file) => SPA_SOURCE_EXT.has(extname(file)))
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    if (/from\s+['"]vue-router['"]/.test(source) || /require\(\s*['"]vue-router['"]\s*\)/.test(source)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * 从 SFC 抽出 <template>…</template>；非 SFC 返回原文。
+ * 只扫模板，避免 script 字符串里的示例 href 误报。
+ */
+export function vueTemplateSource(source) {
+  const text = String(source ?? '')
+  const match = text.match(/<template\b[^>]*>([\s\S]*?)<\/template>/i)
+  return match ? match[1] : text
+}
+
+/** 站内文档型 href：应走 RouterLink/SiteLink，而不是裸 <a>。 */
+export function isSpaInternalDocumentHref(href) {
+  const raw = String(href ?? '').trim()
+  if (!raw || raw.startsWith('#') || raw.startsWith('mailto:') || raw.startsWith('tel:')) return false
+  if (raw.startsWith('sms:') || raw.startsWith('javascript:')) return false
+  if (/^https?:\/\//i.test(raw) || raw.startsWith('//')) return false
+  if (!raw.startsWith('/')) return false
+  if (raw.startsWith('/media/') || raw.startsWith('/api/')) return false
+  if (ASSET_HREF_EXT.test(raw)) return false
+  return true
+}
+
+/**
+ * 找出 Vue 模板里应改为 RouterLink/SiteLink 的裸站内 <a href>。
+ * 同标签带 data-out-of-scope 的除外。
+ */
+export function findSpaRawInternalAnchors(source) {
+  const template = vueTemplateSource(source)
+  const found = []
+  const tagRe = /<a\b([^>]*)>/gi
+  let tagMatch
+  while ((tagMatch = tagRe.exec(template))) {
+    const attrs = tagMatch[1] ?? ''
+    if (/\bdata-out-of-scope\b/i.test(attrs)) continue
+    const hrefMatch = attrs.match(/\bhref\s*=\s*(["'])([^"']*)\1/i)
+    if (!hrefMatch) continue
+    const href = hrefMatch[2]
+    if (!isSpaInternalDocumentHref(href)) continue
+    found.push(href)
+  }
+  return found
+}
+
+/** 是否以 document 点击劫持作为站内主导航。 */
+export function findSpaClickHijacks(source) {
+  const text = String(source ?? '')
+  const hits = []
+  if (/\binstallLinkRouter\b/.test(text) || /\bfunction\s+installLinkRouter\b/.test(text)) {
+    hits.push('installLinkRouter')
+  }
+  // document click → closest(a[href]) → router.push|replace 作为主导航的典型形状。
+  if (
+    /document\.addEventListener\(\s*['"]click['"]/.test(text) &&
+    /closest\(\s*['"]a\[[^\]]*href/.test(text) &&
+    /router\.(?:push|replace)\s*\(/.test(text)
+  ) {
+    hits.push('document-click-a-href-router')
+  }
+  return hits
+}
+
+export function checkSpaHygiene(root, options = {}) {
+  const webRoot = resolve(root, options.webDir ?? 'apps/web')
+  const failures = []
+  if (!detectsVueRouter(root, options)) {
+    return { enabled: false, failures }
+  }
+  const isVendor = (file) => {
+    const rel = relative(root, file).split(sep).join('/')
+    return /(?:^|\/)vendor\//.test(rel) || /\.min\.(?:css|js|mjs)$/i.test(rel)
+  }
+  const files = walk(webRoot)
+    .filter((file) => SPA_SOURCE_EXT.has(extname(file)))
+    .filter((file) => !isVendor(file))
+
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    const rel = relative(root, file).split(sep).join('/')
+    if (extname(file) === '.vue') {
+      for (const href of findSpaRawInternalAnchors(source)) {
+        failures.push(
+          failure(
+            'spa-raw-internal-anchor',
+            `${rel}: <a href="${href}"> — use SiteLink/RouterLink with a clean path; do not keep target-site <a href> as primary in-app navigation`,
+          ),
+        )
+      }
+    }
+    for (const hit of findSpaClickHijacks(source)) {
+      failures.push(
+        failure(
+          'spa-click-hijack-primary',
+          `${rel}: ${hit} — replace in-scope anchors with SiteLink/RouterLink, then remove document click interception as the primary navigation path`,
+        ),
+      )
+    }
+  }
+
+  return { enabled: true, failures }
+}
+
 export function checkMaintainability(root, options = {}) {
   const webRoot = resolve(root, options.webDir ?? 'apps/web')
   const limits = { ...DEFAULT_LIMITS, ...options.limits }
@@ -164,6 +292,12 @@ export function checkMaintainability(root, options = {}) {
           'apps/web styles do not reuse any color from analysis/tokens.json. Share tokens instead of inventing a second palette.',
         ),
       )
+    }
+  }
+
+  if (options.spaHygiene !== false) {
+    for (const item of checkSpaHygiene(root, options).failures) {
+      failures.push(item)
     }
   }
 

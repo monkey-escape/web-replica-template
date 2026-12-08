@@ -6,7 +6,12 @@ import { test } from 'node:test'
 import {
   checkFileSoup,
   checkMaintainability,
+  checkSpaHygiene,
+  detectsVueRouter,
   findHotlinks,
+  findSpaClickHijacks,
+  findSpaRawInternalAnchors,
+  isSpaInternalDocumentHref,
   tokenColorValues,
   stripHtmlComments,
 } from './maintain.js'
@@ -136,6 +141,104 @@ test('token usage counts vendored stylesheets as consumers', async () => {
   try {
     const result = checkMaintainability(root, { tokens: { color: { ink: '#123456' } } })
     assert.equal(result.pass, true, JSON.stringify(result.failures))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('spa internal href classifier allows media assets and out-of-app urls', () => {
+  assert.equal(isSpaInternalDocumentHref('/hyyy/hyls.html'), true)
+  assert.equal(isSpaInternalDocumentHref('/index.html'), true)
+  assert.equal(isSpaInternalDocumentHref('/'), true)
+  assert.equal(isSpaInternalDocumentHref('#section'), false)
+  assert.equal(isSpaInternalDocumentHref('/media/site/a.png'), false)
+  assert.equal(isSpaInternalDocumentHref('/static/a.pdf'), false)
+  assert.equal(isSpaInternalDocumentHref('https://example.com/x'), false)
+  assert.equal(isSpaInternalDocumentHref('mailto:a@b.c'), false)
+})
+
+test('findSpaRawInternalAnchors skips out-of-scope and only reads template', () => {
+  const source = `
+<script setup>
+const demo = '<a href="/script-only.html">x</a>'
+</script>
+<template>
+  <a class="link" href="/hyyy/hyls.html">history</a>
+  <a data-out-of-scope="true" href="/detail.html">skip</a>
+  <a href="/media/site/x.png">asset</a>
+  <a href="https://beian.miit.gov.cn/" target="_blank">ext</a>
+</template>
+`
+  assert.deepEqual(findSpaRawInternalAnchors(source), ['/hyyy/hyls.html'])
+})
+
+test('findSpaClickHijacks catches installLinkRouter and document click shape', () => {
+  assert.deepEqual(findSpaClickHijacks('export function installLinkRouter(router) {}'), [
+    'installLinkRouter',
+  ])
+  const hijack = `
+    document.addEventListener('click', (event) => {
+      const anchor = event.target.closest('a[href]')
+      router.push(anchor.getAttribute('href'))
+    })
+  `
+  assert.ok(findSpaClickHijacks(hijack).includes('document-click-a-href-router'))
+})
+
+test('spa hygiene stays off without vue-router', () => {
+  const root = mkdtempSync(join(tmpdir(), 'replica-spa-off-'))
+  mkdirSync(join(root, 'apps/web/src'), { recursive: true })
+  writeFileSync(join(root, 'apps/web/package.json'), JSON.stringify({ name: 'web', private: true }))
+  writeFileSync(
+    join(root, 'apps/web/src/Page.vue'),
+    '<template><a href="/about.html">About</a></template>\n',
+  )
+  try {
+    assert.equal(detectsVueRouter(root), false)
+    const hygiene = checkSpaHygiene(root)
+    assert.equal(hygiene.enabled, false)
+    assert.equal(hygiene.failures.length, 0)
+    const maintain = checkMaintainability(root)
+    assert.equal(
+      maintain.failures.some((item) => item.kind === 'spa-raw-internal-anchor'),
+      false,
+    )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('spa hygiene fails raw internal anchors and click hijack when vue-router is present', () => {
+  const root = mkdtempSync(join(tmpdir(), 'replica-spa-on-'))
+  mkdirSync(join(root, 'apps/web/src'), { recursive: true })
+  writeFileSync(
+    join(root, 'apps/web/package.json'),
+    JSON.stringify({
+      name: 'web',
+      private: true,
+      dependencies: { 'vue-router': '^4.0.0' },
+    }),
+  )
+  writeFileSync(
+    join(root, 'apps/web/src/Page.vue'),
+    '<template><a class="link" href="/about.html">About</a></template>\n',
+  )
+  writeFileSync(
+    join(root, 'apps/web/src/link-router.ts'),
+    "export function installLinkRouter(router) { router.push('/') }\n",
+  )
+  try {
+    assert.equal(detectsVueRouter(root), true)
+    const result = checkMaintainability(root)
+    assert.equal(result.pass, false)
+    assert.ok(
+      result.failures.some((item) => item.kind === 'spa-raw-internal-anchor'),
+      JSON.stringify(result.failures),
+    )
+    assert.ok(
+      result.failures.some((item) => item.kind === 'spa-click-hijack-primary'),
+      JSON.stringify(result.failures),
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

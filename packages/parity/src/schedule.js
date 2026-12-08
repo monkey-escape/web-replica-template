@@ -25,7 +25,14 @@ export const STAGE_ORDER = [
 
 export const FUSE_LIMIT = 4
 
-const MAINTAIN_KINDS = new Set(['hotlink', 'tokens', 'section-source', 'maintainability'])
+const MAINTAIN_KINDS = new Set([
+  'hotlink',
+  'tokens',
+  'section-source',
+  'maintainability',
+  'spa-raw-internal-anchor',
+  'spa-click-hijack-primary',
+])
 const VISUAL_KINDS = new Set(['pixel-diff', 'baseline-missing'])
 const LAYOUT_KINDS = new Set(['style-mismatch', 'size-mismatch', 'section-box-missing'])
 
