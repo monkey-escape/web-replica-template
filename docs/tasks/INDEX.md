@@ -24,6 +24,8 @@
 | [TASK-018](TASK-018.md) | Completed（回执为审计补写）   | 新旧验收 skill 串行对照     | —                             |
 | [TASK-019](TASK-019.md) | Completed                     | Oracle 可展开控件收起验收   | —                             |
 
+| [TASK-020](TASK-020.md) | Completed                   | Vue SPA 内链卫生门禁与收工复核 | —                     |
+
 ## 约定
 
 - **Completed** 表示 Builder 已提交回执，不等于架构师独立复核通过；复核结果写在任务单末尾。

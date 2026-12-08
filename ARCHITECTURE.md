@@ -1,6 +1,6 @@
 # 架构与契约
 
-更新于 2026-11-27。
+更新于 2026-12-08。
 
 `web-replica-template` 为 dsh 提供可复用的多页站点骨架、目标站档案约定、本地预览和验收工具。模板开发走 [双 Agent 协作流程](docs/agent-workflow.md)。下游站点复刻走 [复刻手册](docs/playbook.md)，由 dsh 在下游仓库执行。
 
@@ -35,7 +35,7 @@
 4. [TASK-011](docs/tasks/TASK-011.md) 增加可选的区块语义 DOM 档案。启用后，目标采集按视口和状态留档，测量读取同一坐标校验。
 5. [TASK-012](docs/tasks/TASK-012.md) 让组件门禁和 Vite 展开复用 parse5 解析结果，并用开发预览及构建产物验证共用 partial。
 6. [TASK-013](docs/tasks/TASK-013.md) 提供单节点按需 CSS 追踪。报告计算值和候选规则，终验继续使用现有 Oracle。技术取舍见[设计复审](docs/dom-css-replication.md)。
-7. [TASK-014](docs/tasks/TASK-014.md) 将区块语义、parse5 组件门禁和 trace-css 接入 dsh preset；[TASK-015](docs/tasks/TASK-015.md) 至 [TASK-019](docs/tasks/TASK-019.md) 做跨站 AST/CDP 对照、取证止损、skill 对照和可展开控件验收。任务状态见[任务索引](docs/tasks/INDEX.md)。
+7. [TASK-014](docs/tasks/TASK-014.md) 将区块语义、parse5 组件门禁和 trace-css 接入 dsh preset；[TASK-015](docs/tasks/TASK-015.md) 至 [TASK-019](docs/tasks/TASK-019.md) 做跨站 AST/CDP 对照、取证止损、skill 对照和可展开控件验收。[TASK-020](docs/tasks/TASK-020.md) 为 Vue SPA 内链卫生门禁（`spa-raw-internal-anchor` / `spa-click-hijack-primary`）与收工复核。任务状态见[任务索引](docs/tasks/INDEX.md)。
 
 ## 本地验证
 

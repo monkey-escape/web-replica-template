@@ -2,7 +2,7 @@
 
 决策背景见 `.agents/notes/proposed/2026-11-22-oracle-loop-and-maintainability.md`。这里只写怎么跑。
 
-脚本是眼睛和手，模型不能自行宣布完成。像素分是必要的，但不是充分的：源码不可维护，就算截图接近，也算失败。
+脚本是眼睛和手，模型不能自行宣布完成。像素分是必要的，但不是充分的：源码不可维护，就算截图接近，也算失败。 启用 `vue-router` 时，站内裸 `<a href="/...">` 与 document 点击劫持主导航分别记为 `spa-raw-internal-anchor` / `spa-click-hijack-primary`，同属可维护性失败；修法是 `SiteLink`/`RouterLink`，见 `docs/playbook.md` 与 `docs/snippets/SiteLink.vue`。
 
 ```bash
 pnpm dev:api

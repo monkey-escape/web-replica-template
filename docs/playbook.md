@@ -265,6 +265,21 @@ node tests/parity/measure.mjs --site <site-id>
 node tests/parity/visual.mjs --site <site-id>
 ```
 
+## 4.1 Vue SPA 内链与收工复核
+
+一旦 `apps/web` 使用 `vue-router`，站内文档链必须用 `RouterLink` 或项目约定的 `SiteLink`（样例见 `docs/snippets/SiteLink.vue`），`to` 用干净路径（如 `/hyyy/hyls`），不要保留目标站的 `<a href="/path.html">`。外链、下载、`mailto:`/`tel:`、以及范围外失效化链接可以继续用普通 `<a>`（或无 `href` + `data-out-of-scope`）。
+
+禁止把 `document` 点击劫持（如 `installLinkRouter`）当作站内主导航。可维护性门禁会报：
+
+- `spa-raw-internal-anchor`
+- `spa-click-hijack-primary`
+
+这两条并入 `maintainability`（早拦），`clone-loop` 每轮都会跑；收工前也可单独复核：
+
+```bash
+node scripts/check-spa-hygiene.mjs
+```
+
 ## 5. 把教训写回去
 
 strict 全部对齐、循环退出 0 之后：
