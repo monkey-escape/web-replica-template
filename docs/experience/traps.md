@@ -285,3 +285,92 @@ first_seen: 2026-12-08
 source_lesson: docs/experience/lessons/2026-12-08-vue-spa-sitelink-and-hygiene-gate.md
 regression_tests: packages/parity/src/maintain.test.js
 ```
+
+id: trap-0027
+status: active
+surfaces: [spa, capture, skeleton, async-loading, reference-baseline]
+symptom: 参考图拍到只有 Logo 的骨架屏或空壳，或路由内容/延迟浮窗/CSS 尚未到位，导致整页高度或区块像素与克隆不一致。
+cause: SPA 在 load 后异步挂载内容、动态追加样式表并延迟填充浮窗；固定等待或只等 load 不足以判定稳定。
+avoid: 采集前等 SPA 根节点有内容且骨架屏不可见，等所有 stylesheet 的 sheet 就绪且数量稳定，再有界等待延迟浮窗内容；弹层等待后再复验一次。无 SPA 根节点的普通页面按已就绪处理，4xx/5xx 响应页不能被误判为 navigation-error。
+first_seen: 2026-12-18
+source_lesson: docs/experience/lessons/2026-12-18-spa-async-capture-and-dom-fidelity.md
+regression_tests: packages/parity/src/target-update-5xx.test.js
+```
+
+```yaml
+
+id: trap-0028
+status: active
+surfaces: [html, serialization, parser, invalid-nesting, css-modules]
+symptom: 克隆里某个后代选择器不生效：状态色块消失、固定按钮栏跑到视口外、页面高度变化；冻结 HTML 里明明有对应 class。
+cause: 真实 DOM 由 JS 创建，可能有 p 内放 div、form 内嵌 form；HTML 序列化后再解析时解析器自动闭合 p、忽略内层 form，祖先链被改写。
+avoid: 冻结 HTML 交给静态解析器前，先做结构修复：含块级子元素的 p 改同 class 的 div，嵌套 form 的内层改 div；用归一化 DOM diff 确认其余结构一致。
+first_seen: 2026-12-18
+source_lesson: docs/experience/lessons/2026-12-18-spa-async-capture-and-dom-fidelity.md
+regression_tests: manual: 含 p 内块级子元素和嵌套 form 的冻结页面，克隆 DOM 祖先链与目标一致
+```
+
+```yaml
+
+id: trap-0029
+status: active
+surfaces: [dom, text-node, serialization, font-shaping, pixel-diff]
+symptom: strict 残差只剩几个到几百个像素，集中在文本字形边缘；元素 rect/字体一致，文本容器宽度相差 1/64px 量级。
+cause: 框架插值把文本拆成多个文本节点（含空文本节点）；HTML 序列化会拼成一个字符串，重新解析后文本 run 被合并，shaping 宽度变化。
+avoid: 保存冻结 DOM 前在相邻文本节点间插入空注释作为边界（跳过 script/style/textarea/title）；克隆生成器保留注释，不要统一删光。
+first_seen: 2026-12-18
+source_lesson: docs/experience/lessons/2026-12-18-spa-async-capture-and-dom-fidelity.md
+regression_tests: manual: 多文本节点容器在克隆中保留 run 边界且宽度与目标一致
+```
+
+```yaml
+
+id: trap-0030
+status: active
+surfaces: [format, whitespace, pre-wrap, partial-split, maintainability]
+symptom: 格式化或拆 partial 后，pre-wrap 文案高度多出几十像素或标题横向偏移；普通元素看不出差异。
+cause: 在块级边界插入的换行/缩进进入渲染文本；include 指令之间拼接时插入的换行也会成为字面空白。
+avoid: 用注释包住插入的换行（<!--\n  -->），让源码分行但不给 DOM 增加文本节点；拆分大文件时 include 之间不要额外加换行，并确认拼接后与原文一致。
+first_seen: 2026-12-18
+source_lesson: docs/experience/lessons/2026-12-18-spa-async-capture-and-dom-fidelity.md
+regression_tests: manual: pre-wrap 区块在格式化与拆分后高度和位置不变
+```
+
+```yaml
+
+id: trap-0031
+status: active
+surfaces: [animation, image, gif, webp, avif, text-baseline, capture, strict]
+symptom: strict 像素差集中在动画图标区域，或移动视口某行 inline 文本整体稳定偏移 1px，而桌面端为 0；重置 DOM 后偏移又会变化。
+cause: 动画图片在目标与克隆里按独立时间播放；静态克隆只做一次 DOM 插入，个别 inline 文本停在过渡期的亚像素基线上。
+avoid: 分析阶段把动画图片冻结成单帧并让目标回放和克隆使用同一文件；移动视口截图准备时用临时媒体查询样式触发一次重排后同步移除，且用目标站稳定截图验证 reflow 不改变目标基线。不要放宽像素阈值，也不要在修复循环里重采参考图。
+first_seen: 2026-12-18
+source_lesson: docs/experience/lessons/2026-12-18-spa-async-capture-and-dom-fidelity.md
+regression_tests: manual: 动画图片与移动端 inline 文本在目标/克隆双视口逐像素一致
+```
+
+```yaml
+
+id: trap-0032
+status: active
+surfaces: [canvas, runtime-js, frozen-dom, capture, pixel-diff]
+symptom: 冻结 DOM 复刻的页面布局和文字都在，但图表、连线或绘图区整块缺失；默认状态截图和结构检查可能通过。
+cause: 目标站由 JS 在 canvas/WebGL 上运行时绘制图形，冻结 DOM 只保留空 canvas 标签，克隆不执行目标站脚本。
+avoid: 分析阶段枚举页面 canvas，按视口/状态从目标站读取 canvas.toDataURL 存为本地图片并登记资产清单，生成时用保留原尺寸和样式的 img 替换；状态切换时一并替换。不要假设 DOM 节点存在就代表像素存在。
+first_seen: 2026-12-19
+source_lesson: docs/experience/lessons/2026-12-19-runtime-canvas-and-lazy-tab-states.md
+regression_tests: manual: 冻结页面的 canvas 区域逐状态本地静态化，切换 tab 后图片与容器尺寸和目标一致
+```
+
+```yaml
+
+id: trap-0033
+status: active
+surfaces: [tabs, lazy-mount, frozen-dom, interaction, capture]
+symptom: 点击嵌套 tab 只有激活态/下划线变化，面板内容不变；首屏基线和主 tab 交互检查全部通过。
+cause: 目标站首次点击才懒挂载对应子面板，冻结 HTML 只含默认状态；交互层只切换 active class，没有替换面板 DOM。
+avoid: 逐个点击全部嵌套 tab 采集每状态 DOM，生成模板或运行时片段；在稳定父节点上做事件委托切换内容并恢复激活态；交互检查断言子面板文本与几何变化，并覆盖直达 query 状态和切回默认状态。
+first_seen: 2026-12-19
+source_lesson: docs/experience/lessons/2026-12-19-runtime-canvas-and-lazy-tab-states.md
+regression_tests: manual: 点击嵌套 tab 后断言新面板文本、canvas 尺寸变化以及切回默认状态
+```
